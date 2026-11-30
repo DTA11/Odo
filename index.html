@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Odo – EV log</title>
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Odo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#0b0b0c;--card:#16171a;--card2:#1e2024;--line:#2a2c31;
+  --text:#f2f2f3;--muted:#9a9ca3;--accent:#e82127;--ok:#3ecf8e;--warn:#f5b041;--bad:#ff5a5f;
+  --r:16px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(11,11,12,.92);backdrop-filter:blur(12px);
+  padding:calc(var(--safe-t) + 12px) 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;letter-spacing:.3px}
+header h1 span{color:var(--accent)}
+.iconbtn{background:none;border:0;color:var(--text);font-size:22px;padding:6px;cursor:pointer}
+main{padding:16px 16px calc(96px + var(--safe-b));max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(18,19,21,.96);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + var(--safe-b))}
+nav button{flex:1;background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;cursor:pointer}
+nav button .i{font-size:20px;line-height:1}
+nav button.on{color:var(--text)}
+nav button.on .i{filter:none}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:22px 4px 10px;font-weight:600}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat .v{font-size:22px;font-weight:650;letter-spacing:-.3px}
+.stat .l{font-size:12px;color:var(--muted)}
+.hero{background:linear-gradient(135deg,#1c1d21,#121316);padding:18px}
+.hero .v{font-size:32px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.list .item:last-child{border-bottom:0}
+.item .ic{width:38px;height:38px;border-radius:11px;background:var(--card2);display:grid;place-items:center;font-size:18px;flex:none}
+.item .main{flex:1;min-width:0}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .amt{font-weight:650;text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--muted);font-weight:600}
+.pill.ok{color:var(--ok);background:rgba(62,207,142,.12)}
+.pill.warn{color:var(--warn);background:rgba(245,176,65,.12)}
+.pill.bad{color:var(--bad);background:rgba(255,90,95,.12)}
+.empty{color:var(--muted);text-align:center;padding:28px 10px}
+.fab{position:fixed;right:18px;bottom:calc(78px + var(--safe-b));z-index:7;width:56px;height:56px;border-radius:50%;border:0;
+  background:var(--accent);color:#fff;font-size:30px;line-height:1;box-shadow:0 8px 24px rgba(232,33,39,.35);cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--card2);color:var(--text);border:1px solid var(--line);
+  border-radius:12px;padding:11px 14px;font-size:15px;font-weight:600;cursor:pointer;width:100%}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad)}
+.btns{display:flex;gap:10px;margin-top:14px}
+.seg{display:flex;background:var(--card2);border-radius:12px;padding:3px;gap:3px;margin-bottom:12px;overflow-x:auto}
+.seg button{flex:1;border:0;background:none;color:var(--muted);padding:8px 10px;border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--text)}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+/* sheet */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;
+  padding:18px 18px calc(18px + var(--safe-b));border-top:1px solid var(--line);animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet h3{margin:0 0 14px;font-size:18px}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:16px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(232,33,39,.5);border-color:transparent}
+textarea{min-height:64px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:#2b2d33;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 2px;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Od<span>o</span></h1>
+  <button class="iconbtn" onclick="go('settings')" aria-label="Settings">⚙︎</button>
+</header>
+<main id="view"></main>
+<button class="fab" id="fab" aria-label="Add">+</button>
+<nav id="nav">
+  <button data-v="home"><span class="i">◉</span>Home</button>
+  <button data-v="charging"><span class="i">⚡</span>Charging</button>
+  <button data-v="costs"><span class="i">€</span>Costs</button>
+  <button data-v="service"><span class="i">🔧</span>Service</button>
+  <button data-v="tyres"><span class="i">◎</span>Tyres</button>
+</nav>
+<div class="overlay" id="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+/* ============ STORAGE ============ */
+const KEY = 'odo.v1';
+const DEFAULT_TASKS = [
+  {name:'Tyre rotation', km:10000, months:0, note:'Or earlier if tread depth differs by 1.5 mm or more'},
+  {name:'Cabin air filter', km:0, months:24, note:''},
+  {name:'Brake fluid check', km:0, months:48, note:'Replace if needed'},
+  {name:'Brake calipers clean & lubricate', km:20000, months:12, note:'Recommended where roads are salted in winter'},
+  {name:'A/C desiccant bag', km:0, months:72, note:''},
+  {name:'Wiper blades', km:0, months:12, note:''},
+  {name:'Washer fluid / check-up', km:0, months:6, note:''}
+];
+const COST_CATS = {
+  insurance:['🛡️','Insurance'], registration:['📋','Registration / inspection'], vignette:['🛣️','Vignette'],
+  tolls:['🚧','Tolls'], parking:['🅿️','Parking'], wash:['🫧','Wash / detailing'], accessories:['🧩','Accessories'],
+  loan:['🏦','Loan payment'], repair:['🛠️','Repair'], fine:['⚠️','Fine'], other:['•','Other']
+};
+const CHARGE_TYPES = {home:['🏠','Home'], supercharger:['⚡','Supercharger / fast'], public:['🔌','Public'], work:['🏢','Work / free']};
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function blank(){
+  return {
+    settings:{carName:'Model 3', currency:'€', homePrice:0.15, superPrice:0.40, purchaseDate:today(), startOdo:0, winterStart:'11-15', winterEnd:'03-15', minTread:3},
+    charges:[], expenses:[], services:[], tasks:DEFAULT_TASKS.map(t=>({id:uid(),...t})),
+    tyreSets:[], tyreSwaps:[], treads:[], reminders:[], odoLog:[]
+  };
+}
+let S;
+function load(){
+  try{ const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : blank(); }
+  catch(e){ S = blank(); }
+  const b = blank();
+  for(const k in b){ if(S[k]===undefined) S[k]=b[k]; }
+  S.settings = {...b.settings, ...S.settings};
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ toast('Could not save – storage full or blocked'); }
+}
+
+/* ============ HELPERS ============ */
+function today(){return ymd(new Date())}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parseD(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function fmtD(s){if(!s)return '';return parseD(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+function addMonths(s,n){const d=parseD(s);d.setMonth(d.getMonth()+n);return d}
+function daysUntil(d){const t=parseD(today());return Math.round((d-t)/864e5)}
+function money(n){n=+n||0;return S.settings.currency+' '+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+function num(n,dec=0){return (+n||0).toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function byDateDesc(a,b){return (b.date||'').localeCompare(a.date||'') || (b.odo||0)-(a.odo||0)}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)}
+function dueClass(days){return days<0?'bad':days<=30?'warn':'ok'}
+function dueText(days){if(days<0)return Math.abs(days)+' d overdue';if(days===0)return 'today';return 'in '+days+' d'}
+
+function currentOdo(){
+  let m=+S.settings.startOdo||0;
+  for(const arr of [S.charges,S.expenses,S.services,S.tyreSwaps,S.odoLog]) for(const e of arr) if(+e.odo>m) m=+e.odo;
+  return m;
+}
+function chargeCost(c){ return +c.cost||0 }
+function allCosts(){
+  const out=[];
+  S.charges.forEach(c=>out.push({date:c.date,cat:'charging',amount:chargeCost(c)}));
+  S.expenses.forEach(e=>out.push({date:e.date,cat:e.cat,amount:+e.amount||0}));
+  S.services.forEach(s=>out.push({date:s.date,cat:'service',amount:+s.cost||0}));
+  S.tyreSets.forEach(t=>t.price&&out.push({date:t.bought||t.date,cat:'tyres',amount:+t.price||0}));
+  S.tyreSwaps.forEach(t=>t.cost&&out.push({date:t.date,cat:'tyres',amount:+t.cost||0}));
+  return out.filter(x=>x.date);
+}
+function catLabel(c){
+  if(c==='charging')return ['⚡','Charging'];
+  if(c==='service')return ['🔧','Service'];
+  if(c==='tyres')return ['◎','Tyres'];
+  return COST_CATS[c]||['•',c];
+}
+
+/* ============ REMINDERS ENGINE ============ */
+function taskStatus(t){
+  const done = S.services.filter(s=>s.taskId===t.id).sort(byDateDesc)[0];
+  const baseDate = done ? done.date : S.settings.purchaseDate;
+  const baseOdo = done ? +done.odo||0 : +S.settings.startOdo||0;
+  let days=null, kmLeft=null;
+  if(+t.months) days = daysUntil(addMonths(baseDate,+t.months));
+  if(+t.km) kmLeft = baseOdo + +t.km - currentOdo();
+  let cls='ok';
+  if((days!==null&&days<0)||(kmLeft!==null&&kmLeft<0)) cls='bad';
+  else if((days!==null&&days<=30)||(kmLeft!==null&&kmLeft<=1000)) cls='warn';
+  const parts=[];
+  if(days!==null) parts.push(dueText(days));
+  if(kmLeft!==null) parts.push(kmLeft<0? num(-kmLeft)+' km over' : num(kmLeft)+' km left');
+  const score = Math.min(days===null?1e9:days, kmLeft===null?1e9:kmLeft/50);
+  return {done, cls, text:parts.join(' · '), score};
+}
+function nextYearly(dateStr){
+  const d=parseD(dateStr), t=parseD(today());
+  if(d>=t) return d;
+  const n=new Date(t.getFullYear(), d.getMonth(), d.getDate());
+  if(n<t) n.setFullYear(n.getFullYear()+1);
+  return n;
+}
+function reminderNext(r){ return r.repeat==='yearly' ? nextYearly(r.date) : parseD(r.date) }
+
+function seasonInfo(){
+  const t=parseD(today()), y=t.getFullYear();
+  const [sm,sd]=S.settings.winterStart.split('-').map(Number);
+  const [em,ed]=S.settings.winterEnd.split('-').map(Number);
+  const startThis=new Date(y,sm-1,sd), endThis=new Date(y,em-1,ed);
+  let inWinter, next;
+  if(t>=startThis){ inWinter=true; next=new Date(y+1,em-1,ed); }
+  else if(t<=endThis){ inWinter=true; next=endThis; }
+  else { inWinter=false; next=startThis; }
+  const lastSwap=[...S.tyreSwaps].sort(byDateDesc)[0];
+  const mounted = lastSwap ? S.tyreSets.find(s=>s.id===lastSwap.setId) : null;
+  return {inWinter, next, days:daysUntil(next), mounted, lastSwap};
+}
+
+function upcoming(){
+  const list=[];
+  S.tasks.forEach(t=>{const st=taskStatus(t);list.push({ic:'🔧',t:t.name,s:st.text,cls:st.cls,score:st.score,go:'service'})});
+  S.reminders.forEach(r=>{const d=reminderNext(r);const days=daysUntil(d);
+    list.push({ic:'📅',t:r.title,s:fmtD(ymd(d))+' · '+dueText(days),cls:dueClass(days),score:days,go:'reminders'})});
+  const si=seasonInfo();
+  const wrong = si.mounted && ((si.inWinter && si.mounted.season==='summer'));
+  list.push({ic:si.inWinter?'❄️':'☀️',t:wrong?'Winter tyres required now!':(si.inWinter?'Summer tyres allowed from':'Winter tyres required from'),
+    s:si.next.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' · '+dueText(si.days),
+    cls:wrong?'bad':(si.days<=21?'warn':'ok'),score:wrong?-999:si.days,go:'tyres'});
+  return list.sort((a,b)=>a.score-b.score);
+}
+
+/* ============ STATS ============ */
+function stats(){
+  const costs=allCosts(); const total=costs.reduce((a,c)=>a+c.amount,0);
+  const odo=currentOdo(), driven=odo-(+S.settings.startOdo||0);
+  const ym=today().slice(0,7), year=today().slice(0,4);
+  const month=costs.filter(c=>c.date.startsWith(ym)).reduce((a,c)=>a+c.amount,0);
+  const yr=costs.filter(c=>c.date.startsWith(year)).reduce((a,c)=>a+c.amount,0);
+  const ch=[...S.charges].filter(c=>+c.odo).sort((a,b)=>a.odo-b.odo);
+  let eff=null;
+  if(ch.length>=2){ const dist=ch[ch.length-1].odo-ch[0].odo; const kwh=ch.slice(1).reduce((a,c)=>a+(+c.kwh||0),0); if(dist>0) eff=kwh/dist*100; }
+  const kwhTotal=S.charges.reduce((a,c)=>a+(+c.kwh||0),0);
+  const chargeTotal=S.charges.reduce((a,c)=>a+chargeCost(c),0);
+  const energyPerKm = driven>0 ? chargeTotal/driven*100 : null;
+  return {total,odo,driven,month,yr,eff,kwhTotal,chargeTotal,perKm: driven>0? total/driven : null, energyPerKm,
+    avgKwh: kwhTotal>0? chargeTotal/kwhTotal : null};
+}
+
+/* ============ VIEWS ============ */
+let VIEW='home', costTab='all', serviceTab='due';
+function go(v){VIEW=v;render();window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
+  const fab=document.getElementById('fab');
+  fab.style.display = ['settings'].includes(VIEW)?'none':'block';
+  fab.onclick = ({home:quickAdd,charging:()=>chargeForm(),costs:()=>costForm(),service:()=>serviceForm(),tyres:()=>tyreMenu(),reminders:()=>reminderForm()})[VIEW]||quickAdd;
+  document.getElementById('view').innerHTML = ({home:vHome,charging:vCharging,costs:vCosts,service:vService,tyres:vTyres,reminders:vReminders,settings:vSettings})[VIEW]();
+}
+
+function itemHTML(ic,t,s,amt,onclick){
+  return `<div class="item" onclick="${onclick}"><div class="ic">${ic}</div><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div><div class="amt">${amt}</div></div>`;
+}
+
+function vHome(){
+  const st=stats(); const up=upcoming().slice(0,5);
+  const recent=[
+    ...S.charges.map(c=>({date:c.date,odo:c.odo,h:itemHTML(CHARGE_TYPES[c.type]?.[0]||'⚡',(CHARGE_TYPES[c.type]?.[1]||'Charge')+(c.kwh?' · '+num(c.kwh,1)+' kWh':''),fmtD(c.date)+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)})),
+    ...S.expenses.map(e=>({date:e.date,odo:e.odo,h:itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date),money(e.amount),`costForm('${e.id}')`)})),
+    ...S.services.map(s=>({date:s.date,odo:s.odo,h:itemHTML('🔧',esc(s.title),fmtD(s.date),money(s.cost),`serviceForm('${s.id}')`)}))
+  ].sort(byDateDesc).slice(0,5);
+  return `
+  <div class="card hero stat">
+    <div class="row"><div><div class="l">${esc(S.settings.carName)} · Odometer</div><div class="v">${num(st.odo)} km</div></div>
+    <button class="btn" style="width:auto" onclick="odoForm()">Update</button></div>
+  </div>
+  <div class="grid">
+    <div class="card stat"><div class="v">${money(st.month)}</div><div class="l">This month</div></div>
+    <div class="card stat"><div class="v">${money(st.yr)}</div><div class="l">This year</div></div>
+    <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km</div></div>
+    <div class="card stat"><div class="v">${st.energyPerKm!==null?money(st.energyPerKm):'–'}</div><div class="l">Charging per 100 km</div></div>
+    <div class="card stat"><div class="v">${st.perKm!==null?money(st.perKm):'–'}</div><div class="l">All costs per km</div></div>
+    <div class="card stat"><div class="v">${money(st.total)}</div><div class="l">Total spent</div></div>
+  </div>
+  <h2>Coming up</h2>
+  <div class="card list">${up.map(u=>`<div class="item" onclick="go('${u.go}')"><div class="ic">${u.ic}</div><div class="main"><div class="t">${esc(u.t)}</div><div class="s">${esc(u.s)}</div></div><span class="pill ${u.cls}">${u.cls==='bad'?'Due':u.cls==='warn'?'Soon':'OK'}</span></div>`).join('')}
+    <div class="item" onclick="go('reminders')"><div class="ic">📅</div><div class="main"><div class="t">All dates & reminders</div><div class="s">Insurance, vignette, inspection…</div></div><div class="amt muted">›</div></div>
+  </div>
+  <h2>Recent</h2>
+  <div class="card list">${recent.length?recent.map(r=>r.h).join(''):'<div class="empty">Nothing logged yet. Tap + to add your first charge or cost.</div>'}</div>`;
+}
+
+function vCharging(){
+  const st=stats(); const list=[...S.charges].sort(byDateDesc);
+  const byType={}; S.charges.forEach(c=>{byType[c.type]=(byType[c.type]||0)+(+c.kwh||0)});
+  const tot=Object.values(byType).reduce((a,b)=>a+b,0)||1;
+  return `
+  <div class="grid">
+    <div class="card stat"><div class="v">${num(st.kwhTotal)}</div><div class="l">kWh charged</div></div>
+    <div class="card stat"><div class="v">${money(st.chargeTotal)}</div><div class="l">Spent on charging</div></div>
+    <div class="card stat"><div class="v">${st.avgKwh!==null?S.settings.currency+' '+num(st.avgKwh,3):'–'}</div><div class="l">Avg price / kWh</div></div>
+    <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km</div></div>
+  </div>
+  ${S.charges.length?`<div class="card">${Object.entries(byType).map(([k,v])=>`<div class="small row" style="margin-top:6px"><span>${CHARGE_TYPES[k]?.[0]||''} ${CHARGE_TYPES[k]?.[1]||k}</span><span class="muted">${num(v)} kWh · ${num(v/tot*100)}%</span></div><div class="bar"><i style="width:${v/tot*100}%"></i></div>`).join('')}</div>`:''}
+  <div class="small muted" style="margin:6px 4px">kWh/100 km uses energy you put in, so it includes charging losses — a little higher than the car's trip meter.</div>
+  <h2>Charging log</h2>
+  <div class="card list">${list.length?list.map(c=>itemHTML(CHARGE_TYPES[c.type]?.[0]||'⚡',(CHARGE_TYPES[c.type]?.[1]||'Charge')+' · '+num(c.kwh,1)+' kWh',fmtD(c.date)+(c.odo?' · '+num(c.odo)+' km':'')+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)).join(''):'<div class="empty">No charges yet. Tap + to log one.</div>'}</div>`;
+}
+
+function vCosts(){
+  const costs=allCosts();
+  const years=[...new Set(costs.map(c=>c.date.slice(0,4)))].sort().reverse();
+  const yr=costTab==='all'?null:costTab;
+  const f=costs.filter(c=>!yr||c.date.startsWith(yr));
+  const total=f.reduce((a,c)=>a+c.amount,0)||0;
+  const cats={}; f.forEach(c=>cats[c.cat]=(cats[c.cat]||0)+c.amount);
+  const months={}; f.forEach(c=>{const m=c.date.slice(0,7);months[m]=(months[m]||0)+c.amount});
+  const mk=Object.keys(months).sort().reverse().slice(0,12); const mmax=Math.max(1,...mk.map(k=>months[k]));
+  const list=[...S.expenses].filter(e=>!yr||(e.date||'').startsWith(yr)).sort(byDateDesc);
+  return `
+  <div class="seg"><button class="${costTab==='all'?'on':''}" onclick="costTab='all';render()">All time</button>${years.map(y=>`<button class="${costTab===y?'on':''}" onclick="costTab='${y}';render()">${y}</button>`).join('')}</div>
+  <div class="card hero stat"><div class="l">Total ${yr||'all time'}</div><div class="v">${money(total)}</div><div class="small muted">Charging, service, tyres and every other cost together</div></div>
+  <h2>By category</h2>
+  <div class="card">${Object.keys(cats).length?Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row small" style="margin-top:8px"><span>${catLabel(k)[0]} ${catLabel(k)[1]}</span><span><b>${money(v)}</b> <span class="muted">${num(v/(total||1)*100)}%</span></span></div><div class="bar"><i style="width:${v/(total||1)*100}%"></i></div>`).join(''):'<div class="empty">No costs yet.</div>'}</div>
+  ${mk.length?`<h2>By month</h2><div class="card">${mk.map(k=>`<div class="row small" style="margin-top:8px"><span>${new Date(k+'-01T00:00').toLocaleDateString(undefined,{month:'short',year:'numeric'})}</span><b>${money(months[k])}</b></div><div class="bar"><i style="width:${months[k]/mmax*100}%;background:#8a8d96"></i></div>`).join('')}</div>`:''}
+  <h2>Other costs</h2>
+  <div class="card list">${list.length?list.map(e=>itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date)+' · '+catLabel(e.cat)[1],money(e.amount),`costForm('${e.id}')`)).join(''):'<div class="empty">Insurance, vignette, parking, tolls, wash… tap + to add.</div>'}</div>`;
+}
+
+function vService(){
+  const tasks=S.tasks.map(t=>({t,st:taskStatus(t)})).sort((a,b)=>a.st.score-b.st.score);
+  const log=[...S.services].sort(byDateDesc);
+  return `
+  <div class="seg"><button class="${serviceTab==='due'?'on':''}" onclick="serviceTab='due';render()">Maintenance plan</button><button class="${serviceTab==='log'?'on':''}" onclick="serviceTab='log';render()">Service history</button></div>
+  ${serviceTab==='due'?`
+  <div class="card list">${tasks.map(({t,st})=>`<div class="item" onclick="taskForm('${t.id}')"><div class="ic">🔧</div><div class="main"><div class="t">${esc(t.name)}</div><div class="s">${[+t.km?'every '+num(t.km)+' km':'',+t.months?'every '+t.months+' mo':''].filter(Boolean).join(' or ')}${st.done?' · last '+fmtD(st.done.date):' · not done yet'}</div><div class="s">${esc(st.text)}</div></div><span class="pill ${st.cls}">${st.cls==='bad'?'Due':st.cls==='warn'?'Soon':'OK'}</span></div>`).join('')||'<div class="empty">No items.</div>'}</div>
+  <button class="btn" onclick="taskForm()">+ Add maintenance item</button>
+  <div class="small muted" style="margin:10px 4px">Default intervals are a starting point based on typical EV guidance (Tesla Model 3) — check your owner's manual and edit any item. Tap an item to edit it; log the work with + so the timer resets.</div>`
+  :`<div class="card list">${log.length?log.map(s=>itemHTML('🔧',esc(s.title),fmtD(s.date)+(s.odo?' · '+num(s.odo)+' km':'')+(s.where?' · '+esc(s.where):''),money(s.cost),`serviceForm('${s.id}')`)).join(''):'<div class="empty">No service logged yet.</div>'}</div>`}`;
+}
+
+function setKm(setId){
+  const swaps=[...S.tyreSwaps].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.odo-b.odo));
+  let km=0;
+  swaps.forEach((s,i)=>{ if(s.setId!==setId) return; const end = swaps[i+1] ? +swaps[i+1].odo : currentOdo(); km += Math.max(0,end-(+s.odo||0)); });
+  return km;
+}
+function vTyres(){
+  const si=seasonInfo();
+  const wrong=si.mounted&&si.inWinter&&si.mounted.season==='summer';
+  const swaps=[...S.tyreSwaps].sort(byDateDesc);
+  const treads=[...S.treads].sort(byDateDesc);
+  const seasonIc={summer:'☀️',winter:'❄️',all:'🌦️'};
+  return `
+  <div class="card hero">
+    <div class="small muted">${si.inWinter?'Winter tyre period is active':'Summer season'}</div>
+    <div style="font-size:20px;font-weight:650;margin:2px 0">${si.inWinter?'Summer tyres allowed from':'Winter tyres required from'} ${si.next.toLocaleDateString(undefined,{day:'numeric',month:'long'})}</div>
+    <div class="small"><span class="pill ${wrong?'bad':si.days<=21?'warn':'ok'}">${dueText(si.days)}</span>
+    &nbsp;Mounted: <b>${si.mounted?seasonIc[si.mounted.season]+' '+esc(si.mounted.name):'not set'}</b></div>
+    ${wrong?'<div class="small" style="color:var(--bad);margin-top:6px">Summer set mounted during the winter period — swap or carry chains.</div>':''}
+  </div>
+  <div class="small muted" style="margin:0 4px 6px">Period ${S.settings.winterStart.split('-').reverse().join('.')}. – ${S.settings.winterEnd.split('-').reverse().join('.')}. (Slovenian rule by default, editable in settings). Minimum winter tread ${S.settings.minTread} mm.</div>
+  <h2>Tyre sets</h2>
+  <div class="card list">${S.tyreSets.length?S.tyreSets.map(t=>{const lt=treads.find(x=>x.setId===t.id);const age=t.dot&&/^\d{4}$/.test(t.dot)?(new Date().getFullYear()-(2000+ +t.dot.slice(2)))+' yrs old':'';
+    return itemHTML(seasonIc[t.season]||'◎',esc(t.name),[esc(t.size),num(setKm(t.id))+' km driven',age,lt?'tread '+lt.mm+' mm':''].filter(Boolean).join(' · '),si.mounted&&si.mounted.id===t.id?'<span class="pill ok">On car</span>':'',`tyreSetForm('${t.id}')`)}).join(''):'<div class="empty">Add your summer and winter sets.</div>'}</div>
+  <div class="btns"><button class="btn" onclick="tyreSetForm()">+ Tyre set</button><button class="btn primary" onclick="swapForm()">Log tyre change</button></div>
+  <h2>Changes</h2>
+  <div class="card list">${swaps.length?swaps.map(s=>{const t=S.tyreSets.find(x=>x.id===s.setId);return itemHTML('🔁','Mounted '+esc(t?t.name:'?'),fmtD(s.date)+(s.odo?' · '+num(s.odo)+' km':'')+(s.where?' · '+esc(s.where):''),s.cost?money(s.cost):'',`swapForm('${s.id}')`)}).join(''):'<div class="empty">No tyre changes logged.</div>'}</div>
+  <h2>Tread depth</h2>
+  <div class="card list">${treads.length?treads.map(r=>{const t=S.tyreSets.find(x=>x.id===r.setId);const low=+r.mm<(t&&t.season==='summer'?1.6:+S.settings.minTread)+0.5;return itemHTML('📏',num(r.mm,1)+' mm · '+esc(t?t.name:''),fmtD(r.date)+(r.note?' · '+esc(r.note):''),low?'<span class="pill warn">Low</span>':'',`treadForm('${r.id}')`)}).join(''):'<div class="empty">Measure with a coin or gauge and log it here.</div>'}</div>
+  <button class="btn" onclick="treadForm()">+ Tread measurement</button>`;
+}
+
+function vReminders(){
+  const list=[...S.reminders].map(r=>({r,d:reminderNext(r)})).sort((a,b)=>a.d-b.d);
+  return `
+  <h2>Dates & reminders</h2>
+  <div class="card list">${list.length?list.map(({r,d})=>{const days=daysUntil(d);return `<div class="item" onclick="reminderForm('${r.id}')"><div class="ic">📅</div><div class="main"><div class="t">${esc(r.title)}</div><div class="s">${d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}${r.repeat==='yearly'?' · every year':''}${r.note?' · '+esc(r.note):''}</div></div><span class="pill ${dueClass(days)}">${dueText(days)}</span></div>`}).join(''):'<div class="empty">Add insurance renewal, vignette expiry, technical inspection, warranty end…</div>'}</div>
+  <div class="small muted" style="margin:6px 4px">Tip: tap “Add to calendar” inside a reminder to get a phone notification.</div>`;
+}
+
+function vSettings(){
+  const s=S.settings; const size=new Blob([JSON.stringify(S)]).size;
+  return `
+  <h2>Car</h2>
+  <div class="card">
+    <label>Name</label><input id="s_car" value="${esc(s.carName)}">
+    <div class="two"><div><label>Delivery date</label><input type="date" id="s_pd" value="${s.purchaseDate}"></div>
+    <div><label>Odometer at start (km)</label><input type="number" inputmode="numeric" id="s_so" value="${s.startOdo}"></div></div>
+  </div>
+  <h2>Prices</h2>
+  <div class="card">
+    <div class="two"><div><label>Currency symbol</label><input id="s_cur" value="${esc(s.currency)}"></div>
+    <div><label>Home price / kWh</label><input type="number" step="0.001" inputmode="decimal" id="s_hp" value="${s.homePrice}"></div></div>
+    <label>Supercharger default / kWh</label><input type="number" step="0.001" inputmode="decimal" id="s_sp" value="${s.superPrice}">
+    <div class="hint">Used to pre-fill the cost when you log a charge. You can always overwrite it.</div>
+  </div>
+  <h2>Winter tyres</h2>
+  <div class="card">
+    <div class="two"><div><label>Winter period starts (MM-DD)</label><input id="s_ws" value="${s.winterStart}" pattern="\\d\\d-\\d\\d"></div>
+    <div><label>Ends (MM-DD)</label><input id="s_we" value="${s.winterEnd}"></div></div>
+    <label>Minimum winter tread (mm)</label><input type="number" step="0.1" id="s_mt" value="${s.minTread}">
+  </div>
+  <button class="btn primary" onclick="saveSettings()">Save settings</button>
+  <h2>Backup</h2>
+  <div class="card">
+    <div class="small muted">All data lives only on this device (${num(size/1024,1)} KB). Export a backup now and then — and before changing phones or clearing the browser.</div>
+    <div class="btns"><button class="btn" onclick="exportJSON()">⬇ Backup</button><button class="btn" onclick="document.getElementById('importFile').click()">⬆ Restore</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn" onclick="exportCSV()">Export CSV (Excel)</button></div>
+  </div>
+  <h2>Danger zone</h2>
+  <button class="btn danger" onclick="resetAll()">Delete all data</button>
+  <div class="small muted" style="text-align:center;margin-top:20px">Odo · works offline · no account, no tracking</div>`;
+}
+function saveSettings(){
+  const g=id=>document.getElementById(id).value;
+  const md=/^\d\d-\d\d$/;
+  if(!md.test(g('s_ws'))||!md.test(g('s_we'))) return toast('Use MM-DD format, e.g. 11-15');
+  Object.assign(S.settings,{carName:g('s_car')||'Model 3',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
+    homePrice:+g('s_hp')||0,superPrice:+g('s_sp')||0,winterStart:g('s_ws'),winterEnd:g('s_we'),minTread:+g('s_mt')||3});
+  save();toast('Settings saved');render();
+}
+
+/* ============ FORMS ============ */
+function openSheet(html){document.getElementById('sheet').innerHTML=html;document.getElementById('ov').classList.add('open')}
+function closeSheet(){document.getElementById('ov').classList.remove('open')}
+function v(id){const e=document.getElementById(id);return e?e.value.trim():''}
+function footer(id,delFn){return `<div class="btns">${id?`<button class="btn danger" onclick="${delFn}('${id}')">Delete</button>`:`<button class="btn" onclick="closeSheet()">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div>`}
+function upsert(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);save();closeSheet();render();toast('Saved')}
+function delFrom(name,id){if(!confirm('Delete this entry?'))return;S[name]=S[name].filter(x=>x.id!==id);save();closeSheet();render();toast('Deleted')}
+const odoField=(val)=>`<label>Odometer (km)</label><input type="number" inputmode="numeric" id="f_odo" value="${val??''}" placeholder="${num(currentOdo())}">`;
+
+function quickAdd(){
+  openSheet(`<h3>Add</h3><div class="list">
+  ${itemHTML('⚡','Charging','kWh and cost','›','closeSheet();chargeForm()')}
+  ${itemHTML('€','Cost','Insurance, vignette, parking, tolls…','›','closeSheet();costForm()')}
+  ${itemHTML('🔧','Service','Maintenance or repair done','›','closeSheet();serviceForm()')}
+  ${itemHTML('🔁','Tyre change','Summer ↔ winter','›','closeSheet();swapForm()')}
+  ${itemHTML('📅','Reminder','A date to remember','›','closeSheet();reminderForm()')}
+  ${itemHTML('🧭','Odometer','Just update mileage','›','closeSheet();odoForm()')}
+  </div>`);
+}
+
+function chargeForm(id){
+  const c=S.charges.find(x=>x.id===id)||{type:'home',date:today()};
+  openSheet(`<form onsubmit="event.preventDefault();saveCharge('${id||''}')"><h3>${id?'Edit':'Log'} charging</h3>
+  <label>Type</label><select id="f_type" onchange="calcCharge(true)">${Object.entries(CHARGE_TYPES).map(([k,[i,l]])=>`<option value="${k}" ${c.type===k?'selected':''}>${i} ${l}</option>`).join('')}</select>
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${c.date}" required></div><div>${odoField(c.odo)}</div></div>
+  <div class="two"><div><label>Energy (kWh)</label><input type="number" step="0.01" inputmode="decimal" id="f_kwh" value="${c.kwh??''}" oninput="calcCharge()" required></div>
+  <div><label>Price / kWh</label><input type="number" step="0.001" inputmode="decimal" id="f_ppk" value="${c.ppk??''}" oninput="calcCharge()"></div></div>
+  <label>Total cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${c.cost??''}">
+  <div class="hint">Fill kWh + price and the total is calculated — or just type the total from the receipt / Tesla app.</div>
+  <div class="two"><div><label>Battery from %</label><input type="number" inputmode="numeric" id="f_s1" value="${c.soc1??''}"></div><div><label>to %</label><input type="number" inputmode="numeric" id="f_s2" value="${c.soc2??''}"></div></div>
+  <label>Location</label><input id="f_place" value="${esc(c.place)}" placeholder="e.g. Home, Ljubljana SC">
+  ${footer(id,"delFrom.bind(null,'charges')")}</form>`);
+  if(!id) calcCharge(true);
+}
+function calcCharge(typeChanged){
+  const t=v('f_type'); const ppk=document.getElementById('f_ppk');
+  if(typeChanged){
+    ppk.value = t==='home'?S.settings.homePrice : t==='supercharger'?S.settings.superPrice : t==='work'?0 : (ppk.value||'');
+  }
+  const k=+v('f_kwh'), p=+ppk.value;
+  if(k&&ppk.value!=='') document.getElementById('f_cost').value=(k*p).toFixed(2);
+}
+function saveCharge(id){
+  upsert(S.charges,{id:id||uid(),type:v('f_type'),date:v('f_date'),odo:+v('f_odo')||null,kwh:+v('f_kwh')||0,ppk:v('f_ppk')===''?null:+v('f_ppk'),
+    cost:+v('f_cost')||0,soc1:v('f_s1')===''?null:+v('f_s1'),soc2:v('f_s2')===''?null:+v('f_s2'),place:v('f_place')});
+}
+
+function costForm(id){
+  const e=S.expenses.find(x=>x.id===id)||{cat:'insurance',date:today()};
+  openSheet(`<form onsubmit="event.preventDefault();saveCost('${id||''}')"><h3>${id?'Edit':'Add'} cost</h3>
+  <label>Category</label><select id="f_cat">${Object.entries(COST_CATS).map(([k,[i,l]])=>`<option value="${k}" ${e.cat===k?'selected':''}>${i} ${l}</option>`).join('')}</select>
+  <label>Description</label><input id="f_title" value="${esc(e.title)}" placeholder="optional">
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${e.date}" required></div>
+  <div><label>Amount (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_amt" value="${e.amount??''}" required></div></div>
+  ${odoField(e.odo)}
+  ${!id?`<label><input type="checkbox" id="f_rem" style="width:auto"> Also remind me when this renews (1 year later)</label>`:''}
+  <label>Note</label><textarea id="f_note">${esc(e.note)}</textarea>
+  ${footer(id,"delFrom.bind(null,'expenses')")}</form>`);
+}
+function saveCost(id){
+  const o={id:id||uid(),cat:v('f_cat'),title:v('f_title'),date:v('f_date'),amount:+v('f_amt')||0,odo:+v('f_odo')||null,note:v('f_note')};
+  const rem=document.getElementById('f_rem');
+  if(rem&&rem.checked){const d=addMonths(o.date,12);S.reminders.push({id:uid(),title:(o.title||COST_CATS[o.cat][1])+' renewal',date:ymd(d),repeat:'yearly',note:''})}
+  upsert(S.expenses,o);
+}
+
+function serviceForm(id){
+  const s=S.services.find(x=>x.id===id)||{date:today()};
+  openSheet(`<form onsubmit="event.preventDefault();saveService('${id||''}')"><h3>${id?'Edit':'Log'} service</h3>
+  <label>Maintenance item (resets its timer)</label><select id="f_task" onchange="if(this.value&&!v('f_title'))document.getElementById('f_title').value=this.options[this.selectedIndex].text">
+  <option value="">— none / other work —</option>${S.tasks.map(t=>`<option value="${t.id}" ${s.taskId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+  <label>What was done</label><input id="f_title" value="${esc(s.title)}" required placeholder="e.g. Cabin filter replaced">
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${s.date}" required></div><div>${odoField(s.odo)}</div></div>
+  <div class="two"><div><label>Cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${s.cost??''}"></div>
+  <div><label>Where</label><input id="f_where" value="${esc(s.where)}" placeholder="Tesla Service / Mobile"></div></div>
+  <label>Note</label><textarea id="f_note">${esc(s.note)}</textarea>
+  ${footer(id,"delFrom.bind(null,'services')")}</form>`);
+}
+function saveService(id){
+  upsert(S.services,{id:id||uid(),taskId:v('f_task')||null,title:v('f_title'),date:v('f_date'),odo:+v('f_odo')||null,cost:+v('f_cost')||0,where:v('f_where'),note:v('f_note')});
+}
+
+function taskForm(id){
+  const t=S.tasks.find(x=>x.id===id)||{km:0,months:12};
+  openSheet(`<form onsubmit="event.preventDefault();saveTask('${id||''}')"><h3>${id?'Edit':'New'} maintenance item</h3>
+  <label>Name</label><input id="f_name" value="${esc(t.name)}" required>
+  <div class="two"><div><label>Every … km (0 = off)</label><input type="number" inputmode="numeric" id="f_km" value="${t.km||0}"></div>
+  <div><label>Every … months (0 = off)</label><input type="number" inputmode="numeric" id="f_mo" value="${t.months||0}"></div></div>
+  <label>Note</label><input id="f_note" value="${esc(t.note)}">
+  ${id?`<button type="button" class="btn" style="margin-top:14px" onclick="closeSheet();serviceForm();setTimeout(()=>{document.getElementById('f_task').value='${id}';document.getElementById('f_title').value=${JSON.stringify(t.name).replace(/"/g,'&quot;')}},0)">✓ Mark as done now</button>`:''}
+  ${footer(id,"delFrom.bind(null,'tasks')")}</form>`);
+}
+function saveTask(id){upsert(S.tasks,{id:id||uid(),name:v('f_name'),km:+v('f_km')||0,months:+v('f_mo')||0,note:v('f_note')})}
+
+function tyreMenu(){
+  openSheet(`<h3>Tyres</h3><div class="list">
+  ${itemHTML('🔁','Log tyre change','Summer ↔ winter swap','›','closeSheet();swapForm()')}
+  ${itemHTML('◎','Add tyre set','Brand, size, price, DOT','›','closeSheet();tyreSetForm()')}
+  ${itemHTML('📏','Tread measurement','Track wear','›','closeSheet();treadForm()')}</div>`);
+}
+function tyreSetForm(id){
+  const t=S.tyreSets.find(x=>x.id===id)||{season:'winter',size:'235/45 R18',bought:today()};
+  openSheet(`<form onsubmit="event.preventDefault();saveSet('${id||''}')"><h3>${id?'Edit':'New'} tyre set</h3>
+  <label>Name</label><input id="f_name" value="${esc(t.name)}" placeholder="e.g. Michelin Pilot Alpin 5" required>
+  <div class="two"><div><label>Season</label><select id="f_season">${[['summer','☀️ Summer'],['winter','❄️ Winter'],['all','🌦️ All-season (M+S / 3PMSF)']].map(([k,l])=>`<option value="${k}" ${t.season===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div><label>Size</label><input id="f_size" value="${esc(t.size)}"></div></div>
+  <div class="two"><div><label>Bought</label><input type="date" id="f_bought" value="${t.bought||''}"></div>
+  <div><label>Price (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_price" value="${t.price??''}"></div></div>
+  <div class="two"><div><label>DOT (week+year, e.g. 3825)</label><input id="f_dot" inputmode="numeric" maxlength="4" value="${esc(t.dot)}"></div>
+  <div><label>Rims</label><input id="f_rims" value="${esc(t.rims)}" placeholder="own rims / on Aero"></div></div>
+  <label>Stored at</label><input id="f_store" value="${esc(t.store)}" placeholder="garage, tyre hotel…">
+  ${footer(id,"delFrom.bind(null,'tyreSets')")}</form>`);
+}
+function saveSet(id){upsert(S.tyreSets,{id:id||uid(),name:v('f_name'),season:v('f_season'),size:v('f_size'),bought:v('f_bought'),price:+v('f_price')||0,dot:v('f_dot'),rims:v('f_rims'),store:v('f_store')})}
+
+function swapForm(id){
+  if(!S.tyreSets.length){toast('Add a tyre set first');return tyreSetForm()}
+  const s=S.tyreSwaps.find(x=>x.id===id)||{date:today()};
+  const si=seasonInfo();
+  const suggest=s.setId||(S.tyreSets.find(t=>t.id!==(si.mounted&&si.mounted.id))||S.tyreSets[0]).id;
+  openSheet(`<form onsubmit="event.preventDefault();saveSwap('${id||''}')"><h3>${id?'Edit':'Log'} tyre change</h3>
+  <label>Set now mounted</label><select id="f_set">${S.tyreSets.map(t=>`<option value="${t.id}" ${suggest===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${s.date}" required></div><div>${odoField(s.odo)}</div></div>
+  <div class="two"><div><label>Cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${s.cost??''}"></div>
+  <div><label>Where</label><input id="f_where" value="${esc(s.where)}"></div></div>
+  <div class="hint">Enter the odometer — it's used to count kilometres per tyre set.</div>
+  ${footer(id,"delFrom.bind(null,'tyreSwaps')")}</form>`);
+}
+function saveSwap(id){upsert(S.tyreSwaps,{id:id||uid(),setId:v('f_set'),date:v('f_date'),odo:+v('f_odo')||currentOdo(),cost:+v('f_cost')||0,where:v('f_where')})}
+
+function treadForm(id){
+  if(!S.tyreSets.length){toast('Add a tyre set first');return tyreSetForm()}
+  const r=S.treads.find(x=>x.id===id)||{date:today(),setId:(seasonInfo().mounted||S.tyreSets[0]).id};
+  openSheet(`<form onsubmit="event.preventDefault();saveTread('${id||''}')"><h3>Tread depth</h3>
+  <label>Tyre set</label><select id="f_set">${S.tyreSets.map(t=>`<option value="${t.id}" ${r.setId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${r.date}"></div><div><label>Lowest depth (mm)</label><input type="number" step="0.1" inputmode="decimal" id="f_mm" value="${r.mm??''}" required></div></div>
+  <label>Note</label><input id="f_note" value="${esc(r.note)}" placeholder="e.g. front inner edge">
+  ${footer(id,"delFrom.bind(null,'treads')")}</form>`);
+}
+function saveTread(id){upsert(S.treads,{id:id||uid(),setId:v('f_set'),date:v('f_date'),mm:+v('f_mm')||0,note:v('f_note')})}
+
+function reminderForm(id){
+  const r=S.reminders.find(x=>x.id===id)||{date:today(),repeat:'yearly'};
+  openSheet(`<form onsubmit="event.preventDefault();saveReminder('${id||''}')"><h3>${id?'Edit':'New'} reminder</h3>
+  <label>Title</label><input id="f_title" list="remSug" value="${esc(r.title)}" required>
+  <datalist id="remSug"><option>Insurance renewal</option><option>Vignette expires</option><option>Registration</option><option>Technical inspection</option><option>Warranty ends</option><option>Tyre hotel pickup</option></datalist>
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${r.date}" required></div>
+  <div><label>Repeat</label><select id="f_rep"><option value="yearly" ${r.repeat==='yearly'?'selected':''}>Every year</option><option value="none" ${r.repeat==='none'?'selected':''}>Once</option></select></div></div>
+  <label>Note</label><input id="f_note" value="${esc(r.note)}">
+  ${id?`<button type="button" class="btn" style="margin-top:14px" onclick="icsFor('${id}')">📲 Add to phone calendar</button>`:''}
+  ${footer(id,"delFrom.bind(null,'reminders')")}</form>`);
+}
+function saveReminder(id){upsert(S.reminders,{id:id||uid(),title:v('f_title'),date:v('f_date'),repeat:v('f_rep'),note:v('f_note')})}
+
+function odoForm(){
+  openSheet(`<form onsubmit="event.preventDefault();saveOdo()"><h3>Update odometer</h3>
+  ${odoField('')}<div class="hint">Current: ${num(currentOdo())} km. Saved as a reading for today.</div>
+  <div class="btns"><button type="button" class="btn" onclick="closeSheet()">Cancel</button><button class="btn primary">Save</button></div></form>`);
+}
+function saveOdo(){
+  const o=+v('f_odo'); if(!o) return closeSheet();
+  if(o<currentOdo()&&!confirm('This is lower than the current reading. Save anyway?')) return;
+  S.odoLog.push({date:today(),odo:o}); save(); closeSheet(); render(); toast('Odometer updated');
+}
+
+/* ============ EXPORT / IMPORT ============ */
+function download(name,data,type){const b=new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportJSON(){download('odo-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');toast('Backup downloaded')}
+function exportCSV(){
+  const rows=[['type','date','category','description','odometer_km','kwh','amount']];
+  S.charges.forEach(c=>rows.push(['charging',c.date,c.type,c.place||'',c.odo||'',c.kwh||'',c.cost||0]));
+  S.expenses.forEach(e=>rows.push(['cost',e.date,e.cat,e.title||'',e.odo||'','',e.amount||0]));
+  S.services.forEach(s=>rows.push(['service',s.date,'service',s.title||'',s.odo||'','',s.cost||0]));
+  S.tyreSets.forEach(t=>t.price&&rows.push(['tyres',t.bought||'','tyre set',t.name,'','',t.price]));
+  S.tyreSwaps.forEach(t=>rows.push(['tyres',t.date,'tyre change',(S.tyreSets.find(x=>x.id===t.setId)||{}).name||'',t.odo||'','',t.cost||0]));
+  const csv=rows.sort((a,b)=>a===rows[0]?-1:b===rows[0]?1:String(a[1]).localeCompare(String(b[1]))).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  download('odo-'+today()+'.csv','﻿'+csv,'text/csv');
+}
+document.getElementById('importFile').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{
+    try{const d=JSON.parse(rd.result); if(!d.settings||!Array.isArray(d.charges)) throw 0;
+      if(!confirm('Replace all current data with this backup?')) return;
+      S=d; save(); load(); render(); toast('Backup restored');}
+    catch(err){toast('That file is not a valid backup')}
+    e.target.value='';
+  }; rd.readAsText(f);
+};
+function resetAll(){if(confirm('Delete ALL data on this device? Export a backup first if unsure.')&&confirm('Really delete everything?')){S=blank();save();go('home');toast('All data deleted')}}
+function icsFor(id){
+  const r=S.reminders.find(x=>x.id===id); const d=reminderNext(r);
+  const ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Odo//EN','BEGIN:VEVENT','UID:'+r.id+'@odo','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+    'DTSTART;VALUE=DATE:'+ds,'SUMMARY:'+r.title.replace(/[,;]/g,' '),r.repeat==='yearly'?'RRULE:FREQ=YEARLY':'',
+    'BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:'+r.title.replace(/[,;]/g,' '),'END:VALARM','END:VEVENT','END:VCALENDAR'].filter(Boolean).join('\r\n');
+  download(r.title.replace(/\W+/g,'-')+'.ics',ics,'text/calendar');
+}
+
+/* ============ START ============ */
+load();
+render();
+if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
