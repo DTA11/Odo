@@ -109,35 +109,69 @@ td:last-child{text-align:right;font-weight:600}
 /* ============ CAR DATABASE ============ */
 // Approximate public figures (Tesla EU sites, ev-database.org). usable = usable battery kWh, wltp = official km, dc = max DC kW.
 const CARS = [
- {brand:'Tesla', group:'Model 3 (2024–, Highland)', items:[
+ {brand:'Tesla', model:'Model 3', shape:'sedan', group:'Model 3 (2024–, Highland)', items:[
   {id:'m3h-std', name:'Model 3 RWD / Standard', usable:60, wltp:534, dc:175, ac:11, tyre:'235/45 R18'},
   {id:'m3h-rwd57', name:'Model 3 RWD (2024–25, 57.5 kWh)', usable:57.5, wltp:513, dc:170, ac:11, tyre:'235/45 R18'},
   {id:'m3h-lrrwd', name:'Model 3 Long Range RWD / Premium', usable:75, wltp:750, dc:250, ac:11, tyre:'235/45 R18'},
   {id:'m3h-lrawd', name:'Model 3 Long Range AWD / Premium AWD', usable:75, wltp:660, dc:250, ac:11, tyre:'235/45 R18'},
   {id:'m3h-perf', name:'Model 3 Performance', usable:75, wltp:571, dc:250, ac:11, tyre:'245/35 R20 · 275/35 R20'}]},
- {brand:'Tesla', group:'Model 3 (2019–2023)', items:[
+ {brand:'Tesla', model:'Model 3', shape:'sedan', group:'Model 3 (2019–2023)', items:[
   {id:'m3-srp', name:'Model 3 Standard Range Plus (2019–20)', usable:50, wltp:409, dc:170, ac:11, tyre:'235/45 R18'},
   {id:'m3-rwd', name:'Model 3 RWD LFP (2021–23)', usable:57.5, wltp:491, dc:170, ac:11, tyre:'235/45 R18'},
   {id:'m3-lr', name:'Model 3 Long Range AWD (2019–23)', usable:75, wltp:602, dc:250, ac:11, tyre:'235/45 R18'},
   {id:'m3-perf', name:'Model 3 Performance (2019–23)', usable:75, wltp:547, dc:250, ac:11, tyre:'235/35 R20'}]},
- {brand:'Tesla', group:'Model Y (2025–, Juniper)', items:[
+ {brand:'Tesla', model:'Model Y', shape:'suv', group:'Model Y (2025–, Juniper)', items:[
   {id:'myj-std', name:'Model Y RWD / Standard', usable:60, wltp:534, dc:175, ac:11, tyre:'255/45 R19'},
   {id:'myj-lrrwd', name:'Model Y Long Range RWD / Premium', usable:75, wltp:622, dc:250, ac:11, tyre:'255/45 R19'},
   {id:'myj-lrawd', name:'Model Y Long Range AWD / Premium AWD', usable:79, wltp:600, dc:250, ac:11, tyre:'255/45 R19'},
   {id:'myj-perf', name:'Model Y Performance', usable:79, wltp:579, dc:250, ac:11, tyre:'255/35 R21 · 275/35 R21'}]},
- {brand:'Tesla', group:'Model Y (2020–2024)', items:[
+ {brand:'Tesla', model:'Model Y', shape:'suv', group:'Model Y (2020–2024)', items:[
   {id:'my-rwd', name:'Model Y RWD (2022–24)', usable:57.5, wltp:455, dc:170, ac:11, tyre:'255/45 R19'},
   {id:'my-lr', name:'Model Y Long Range AWD (2021–24)', usable:75, wltp:533, dc:250, ac:11, tyre:'255/45 R19'},
   {id:'my-perf', name:'Model Y Performance (2021–24)', usable:75, wltp:514, dc:250, ac:11, tyre:'255/35 R21'}]},
- {brand:'Tesla', group:'Model S / Model X (2021–)', items:[
+ {brand:'Tesla', model:'Model S', shape:'sedan', group:'Model S (2021–)', items:[
   {id:'ms-lr', name:'Model S Dual Motor / Long Range', usable:95, wltp:634, dc:250, ac:11, tyre:''},
-  {id:'ms-plaid', name:'Model S Plaid', usable:95, wltp:600, dc:250, ac:11, tyre:''},
+  {id:'ms-plaid', name:'Model S Plaid', usable:95, wltp:600, dc:250, ac:11, tyre:''}]},
+ {brand:'Tesla', model:'Model X', shape:'suv', group:'Model X (2021–)', items:[
   {id:'mx-lr', name:'Model X Dual Motor / Long Range', usable:95, wltp:576, dc:250, ac:11, tyre:''},
   {id:'mx-plaid', name:'Model X Plaid', usable:95, wltp:543, dc:250, ac:11, tyre:''}]}
 ];
 function carById(id){for(const g of CARS)for(const c of g.items)if(c.id===id)return {...c,group:g.group,brand:g.brand};return null}
 function carOptions(sel){return `<option value="">— choose your car —</option>`+CARS.map(g=>`<optgroup label="${g.brand} ${g.group}">${g.items.map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${c.name}</option>`).join('')}</optgroup>`).join('')+`<option value="custom" ${sel==='custom'?'selected':''}>Other / enter my own figures</option>`}
 // official consumption incl. ~10% charging loss, so it compares with energy put in at the charger
+
+/* ---- visual car picker: brand → model → version ---- */
+const SHAPES={
+ sedan:'<path d="M4 35C6 29 18 26 32 24L48 16C56 12 74 12 84 16L102 25C110 26 116 30 116 35V38H4Z" fill="#d6d7db"/><path d="M51 18L41 25L99 26L85 18C77 15 59 15 51 18Z" fill="#2a2c31"/>',
+ suv:'<path d="M6 32C6 24 15 21 26 20L38 6C44 3 86 3 93 6L107 20C112 21 114 25 114 32V37H6Z" fill="#d6d7db"/><path d="M42 8L33 19L102 20L90 8C82 5 50 5 42 8Z" fill="#2a2c31"/>'
+};
+function carSvg(shape,w=96){return `<svg width="${w}" height="${w*0.42}" viewBox="0 0 120 50" aria-hidden="true">${SHAPES[shape]||SHAPES.sedan}<circle cx="30" cy="37" r="8" fill="#0b0b0c" stroke="#55575d" stroke-width="3"/><circle cx="92" cy="37" r="8" fill="#0b0b0c" stroke="#55575d" stroke-width="3"/></svg>`}
+const PK={}; // picker state per container
+function brands(){return [...new Set(CARS.map(g=>g.brand))]}
+function modelsOf(b){const m=[];CARS.filter(g=>g.brand===b).forEach(g=>{if(!m.find(x=>x.model===g.model))m.push({model:g.model,shape:g.shape})});return m}
+function renderPicker(box){
+  const st=PK[box], el=document.getElementById(box); if(!el) return;
+  const sel=carById(st.value);
+  const tile=(inner,on,click)=>`<button type="button" onclick="${click}" style="background:${on?'#2a1416':'var(--card2)'};border:1px solid ${on?'var(--accent)':'var(--line)'};border-radius:14px;padding:12px 8px;color:var(--text);font:inherit;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;min-height:44px">${inner}</button>`;
+  let h='';
+  if(sel&&!st.open){
+    h=`<div class="item" style="cursor:default"><div>${carSvg(CARS.find(g=>g.items.some(i=>i.id===sel.id)).shape,72)}</div><div class="main"><div class="t">${esc(sel.name)}</div><div class="s">${esc(sel.group)} · ${num(sel.usable,1)} kWh · ${num(sel.wltp)} km</div></div><button type="button" class="btn" style="width:auto;padding:8px 12px" onclick="PK['${box}'].open=1;renderPicker('${box}')">Change</button></div>`;
+  } else if(st.value==='custom'&&!st.open){
+    h=`<div class="row"><div><b>Other car</b><div class="small muted">Enter battery and range below</div></div><button type="button" class="btn" style="width:auto" onclick="PK['${box}'].open=1;renderPicker('${box}')">Change</button></div>`;
+  } else if(!st.brand){
+    h=`<div class="small muted" style="margin-bottom:8px">Brand</div><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${brands().map(b=>tile(`<span style="font-size:17px;letter-spacing:.5px">${esc(b)}</span><span class="small muted">${modelsOf(b).length} models</span>`,false,`PK['${box}'].brand='${b}';renderPicker('${box}')`)).join('')}${tile('<span style="font-size:17px">Other</span><span class="small muted">own figures</span>',false,`pickerSet('${box}','custom')`)}</div>`;
+  } else if(!st.model){
+    h=`<button type="button" class="btn" style="width:auto;padding:6px 10px;margin-bottom:10px" onclick="PK['${box}'].brand='';renderPicker('${box}')">‹ ${esc(st.brand)}</button><div class="grid">${modelsOf(st.brand).map(m=>tile(carSvg(m.shape)+`<span>${esc(m.model)}</span>`,false,`PK['${box}'].model='${m.model}';renderPicker('${box}')`)).join('')}</div>`;
+  } else {
+    const gs=CARS.filter(g=>g.brand===st.brand&&g.model===st.model);
+    h=`<button type="button" class="btn" style="width:auto;padding:6px 10px;margin-bottom:6px" onclick="PK['${box}'].model='';renderPicker('${box}')">‹ ${esc(st.brand)} ${esc(st.model)}</button>`+
+      gs.map(g=>`<div class="small muted" style="margin:10px 2px 4px">${esc(g.group)}</div><div class="list">${g.items.map(c=>`<div class="item" onclick="pickerSet('${box}','${c.id}')"><div class="ic" style="${st.value===c.id?'background:var(--accent)':''}">${st.value===c.id?'✓':carSvg(g.shape,32)}</div><div class="main"><div class="t">${esc(c.name)}</div><div class="s">${num(c.usable,1)} kWh · WLTP ${num(c.wltp)} km${c.tyre?' · '+esc(c.tyre):''}</div></div></div>`).join('')}</div>`).join('');
+  }
+  el.innerHTML=h;
+}
+function mountPicker(box,value,onPick){const c=CARS.find(g=>g.items.some(i=>i.id===value));PK[box]={value:value||'',brand:c?c.brand:'',model:c?c.model:'',open:0,onPick};setTimeout(()=>renderPicker(box),0);return `<div id="${box}"></div>`}
+function pickerSet(box,id){const st=PK[box];st.value=id;st.open=0;renderPicker(box);if(st.onPick)st.onPick(id)}
+
 function wltpWhkm(){const s=S.settings;return s.usable&&s.wltp? s.usable*1000/s.wltp*1.1 : null}
 
 /* ============ STORAGE ============ */
@@ -449,7 +483,7 @@ function vSettings(){
   return `
   <h2>Car</h2>
   <div class="card">
-    <label>Model</label><select id="s_model" onchange="applyModel(this.value)">${carOptions(s.model)}</select>
+    <label>Model</label>${mountPicker('pk_s',s.model,applyModel)}
     <div class="two"><div><label>Name shown in the app</label><input id="s_car" value="${esc(s.carName)}"></div><div><label>Plate</label><input id="s_plate" value="${esc(s.plate)}" placeholder="LJ AB-123"></div></div>
     <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="s_us" value="${s.usable||''}"></div>
     <div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="s_wl" value="${s.wltp||''}"></div></div>
@@ -489,7 +523,7 @@ function saveSettings(){
   const g=id=>document.getElementById(id).value;
   const md=/^\d\d-\d\d$/;
   if(!md.test(g('s_ws'))||!md.test(g('s_we'))) return toast('Use MM-DD format, e.g. 11-15');
-  Object.assign(S.settings,{plate:g('s_plate'),model:g('s_model'),usable:+g('s_us')||0,wltp:+g('s_wl')||0,tyreSize:g('s_ts'),carName:g('s_car')||'My car',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
+  Object.assign(S.settings,{plate:g('s_plate'),model:(PK.pk_s||{}).value||'',usable:+g('s_us')||0,wltp:+g('s_wl')||0,tyreSize:g('s_ts'),carName:g('s_car')||'My car',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
     homePrice:+g('s_hp')||0,superPrice:+g('s_sp')||0,winterStart:g('s_ws'),winterEnd:g('s_we'),minTread:+g('s_mt')||3});
   save();toast('Settings saved');render();
 }
@@ -501,12 +535,12 @@ function applyModel(id){
 }
 function carPicker(){
   openSheet(`<form onsubmit="event.preventDefault();pickCar()"><h3>Your car</h3>
-  <label>Model</label><select id="f_model">${carOptions(S.settings.model)}</select>
+  ${mountPicker('pk_f',S.settings.model,null)}
   <div class="hint">Not sure about the version? Check the registration document or Tesla app → Software/Specs. You can change it any time in Settings.</div>
   <div class="btns"><button type="button" class="btn" onclick="closeSheet()">Later</button><button class="btn primary">Save</button></div></form>`);
 }
 function pickCar(){
-  const id=v('f_model'); if(!id) return closeSheet();
+  const id=PK.pk_f.value; if(!id) return closeSheet();
   if(id==='custom'){S.settings.model='custom';save();closeSheet();go('settings');return toast('Enter your battery and range')}
   const c=carById(id);
   Object.assign(S.settings,{model:id,carName:c.name.replace(/ \(.*\)/,'').replace(/ \/.*$/,''),usable:c.usable,wltp:c.wltp,tyreSize:c.tyre||S.settings.tyreSize});
@@ -526,7 +560,7 @@ function carWizard(){
   const first=!S;
   openSheet(`<form onsubmit="event.preventDefault();createCar()"><h3>${first?'Set up your car':'Add a car'}</h3>
   <h2>1 · Which car</h2>
-  <select id="w_model" onchange="wizModel(this.value)">${carOptions('')}</select>
+  ${mountPicker('pk_w','',wizModel)}
   <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="w_us"></div><div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="w_wl"></div></div>
   <div class="two"><div><label>Name / nickname</label><input id="w_name" placeholder="e.g. Our Tesla" required></div><div><label>Plate</label><input id="w_plate" placeholder="optional"></div></div>
   <h2>2 · Where it stands today</h2>
@@ -550,7 +584,7 @@ function createCar(){
   if(S) save();
   const c=normalize(blank()); c.created=new Date().toISOString();
   const odo=+v('w_odo')||0, pd=v('w_pd')||today();
-  Object.assign(c.settings,ROOT.global,{model:v('w_model'),carName:v('w_name')||'My car',plate:v('w_plate'),usable:+v('w_us')||0,wltp:+v('w_wl')||0,
+  Object.assign(c.settings,ROOT.global,{model:PK.pk_w.value,carName:v('w_name')||'My car',plate:v('w_plate'),usable:+v('w_us')||0,wltp:+v('w_wl')||0,
     tyreSize:v('w_tsize'),startOdo:odo,purchaseDate:pd});
   const ts=v('w_tseason');
   if(ts){ const lab={winter:'Winter tyres',summer:'Summer tyres',all:'All-season tyres'};
