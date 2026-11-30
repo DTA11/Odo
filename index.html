@@ -98,6 +98,12 @@ body.lock{overflow:hidden}
 .steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .steps li:last-child{border-bottom:0}
 .steps li:before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.item .ic img{width:100%;height:100%;object-fit:cover;border-radius:11px;display:block}
+.carphoto{position:relative;border-radius:var(--r);overflow:hidden;margin-bottom:10px;border:1px solid var(--line);aspect-ratio:16/10;background:var(--card) center/cover no-repeat;cursor:pointer}
+.carphoto span{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);color:#fff;font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px}
+.addphoto{display:flex;align-items:center;gap:10px;justify-content:center;border:1.5px dashed var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px;color:var(--muted);font-weight:600;cursor:pointer;background:none;width:100%;font-size:14px}
+.av{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none}
+.wizphoto{aspect-ratio:16/10;border-radius:14px;background:var(--card2) center/cover no-repeat;border:1.5px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-weight:600;cursor:pointer;margin-top:6px}
 .trash{background:none;border:0;color:var(--bad);font-size:18px;padding:8px;cursor:pointer;flex:none}
 
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
@@ -125,6 +131,7 @@ td:last-child{text-align:right;font-weight:600}
 <div class="overlay" id="ov" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+<input type="file" id="photoFile" accept="image/*" hidden>
 
 <script>
 
@@ -370,7 +377,7 @@ function render(){
   <button class="btn primary" onclick="carWizard()">Create profile</button>
   <button class="btn" style="margin-top:10px" onclick="document.getElementById('importFile').click()">Restore a backup</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
   document.getElementById('nav').style.display='flex';
-  document.getElementById('title').innerHTML='Od<span>o</span><span class="profbtn" title="Switch or add profiles">🚗 '+esc(S.settings.carName)+' <span class="chev">▾</span></span>';
+  document.getElementById('title').innerHTML='Od<span>o</span><span class="profbtn" title="Switch or add profiles">'+(S.photo?'<img class="av" src="'+S.photo+'" alt="">':'🚗')+' '+esc(S.settings.carName)+' <span class="chev">▾</span></span>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
   const fab=document.getElementById('fab');
   fab.style.display = ['settings'].includes(VIEW)?'none':'block';
@@ -392,6 +399,7 @@ function vHome(){
   const w=wltpWhkm(); const real=st.eff&&S.settings.usable? S.settings.usable/(st.eff/1.1)*100 : null;
   return `
   ${!S.settings.model?`<div class="card" style="border-color:var(--accent)"><div class="row"><div><b>Choose your car</b><div class="small muted">Battery size and range unlock more stats</div></div><button class="btn primary" style="width:auto" onclick="carPicker()">Choose</button></div></div>`:''}
+  ${S.photo?`<div class="carphoto" style="background-image:url('${S.photo}')" onclick="photoMenu()"><span>📷 Change</span></div>`:`<button class="addphoto" onclick="setPhoto()">📷 Add a photo of your car</button>`}
   <div class="card hero stat">
     <div class="row"><div><div class="l">${esc(S.settings.carName)} · Odometer</div><div class="v">${num(st.odo)} km</div></div>
     <button class="btn" style="width:auto" onclick="odoForm()">Update</button></div>
@@ -509,6 +517,7 @@ function vSettings(){
   return `
   <h2>Car</h2>
   <div class="card">
+    <label>Photo</label>${S.photo?`<div class="carphoto" style="background-image:url('${S.photo}');margin-bottom:6px" onclick="photoMenu()"><span>📷 Change</span></div>`:`<button type="button" class="addphoto" onclick="setPhoto()">📷 Add a photo</button>`}
     <label>Model</label>${mountPicker('pk_s',s.model,applyModel)}
     <div class="two"><div><label>Name shown in the app</label><input id="s_car" value="${esc(s.carName)}"></div><div><label>Plate</label><input id="s_plate" value="${esc(s.plate)}" placeholder="LJ AB-123"></div></div>
     <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="s_us" value="${s.usable||''}"></div>
@@ -539,7 +548,7 @@ function vSettings(){
     <div class="btns" style="margin-top:10px"><button class="btn" onclick="exportCSV()">Export CSV (Excel)</button></div>
   </div>
   <h2>Profiles</h2>
-  <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',(c.id===S.id?'<span class="pill ok">Active</span>':'')+`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
+  <div class="card list">${carList().map(c=>itemHTML(c.photo?'<img src="'+c.photo+'" alt="">':(c.id===S.id?'✓':'·'),esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',(c.id===S.id?'<span class="pill ok">Active</span>':'')+`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
   ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>
   <h2>App</h2>
   <div class="card">${isStandalone()?'<div class="row"><div><b>Installed</b><div class="small muted">Odo is running as an app</div></div><span class="pill ok">✓</span></div>':'<div class="row"><div><b>Install Odo</b><div class="small muted">Home screen icon, full screen, works offline</div></div><button class="btn primary" style="width:auto" onclick="installApp()">Install</button></div>'}</div>
@@ -580,17 +589,18 @@ function pickCar(){
 function carSwitcher(){
   if(!S) return carWizard();
   openSheet(`<h3>Profiles</h3><div class="list">
-  ${carList().map(c=>itemHTML(c.id===S.id?'✓':'🚗',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
+  ${carList().map(c=>itemHTML(c.photo?'<img src="'+c.photo+'" alt="">':(c.id===S.id?'✓':'🚗'),(c.photo&&c.id===S.id?'✓ ':'')+esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
   ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>`);
 }
 function switchCar(id){save();activate(id);save();closeSheet();VIEW='home';render();toast(S.settings.carName)}
 function carWizard(){
-  const first=!S;
+  const first=!S; WIZ_PHOTO='';
   openSheet(`<form onsubmit="event.preventDefault();createCar()"><h3>Create profile</h3>
   <h2>1 · Which car</h2>
   ${mountPicker('pk_w','',wizModel)}
   <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="w_us"></div><div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="w_wl"></div></div>
   <div class="two"><div><label>Name / nickname</label><input id="w_name" placeholder="e.g. Our Tesla" required></div><div><label>Plate</label><input id="w_plate" placeholder="optional"></div></div>
+  <label>Photo (optional)</label><div class="wizphoto" id="w_photo" onclick="pickPhoto(d=>{WIZ_PHOTO=d;const e=document.getElementById('w_photo');e.style.backgroundImage='url('+d+')';e.textContent=''})">📷 Add a photo of your car</div>
   <h2>2 · Where it stands today</h2>
   <div class="two"><div><label>Odometer now (km)</label><input type="number" inputmode="numeric" id="w_odo" required></div><div><label>Delivery / purchase date</label><input type="date" id="w_pd" value="${today()}"></div></div>
   <div class="hint">Service timers count from the delivery date. Log past services later to reset them.</div>
@@ -620,6 +630,7 @@ function createCar(){
     c.tyreSwaps.push({id:uid(),setId:set.id,date:today(),odo,cost:0,where:''});
     if(document.getElementById('w_both').checked&&ts!=='all'){const o=ts==='winter'?'summer':'winter';c.tyreSets.push({id:uid(),name:lab[o],season:o,size:v('w_tsize'),bought:'',price:0})} }
   [['w_ins','Insurance renewal','yearly'],['w_vig','Vignette expires','yearly'],['w_reg','Registration','yearly'],['w_war','Warranty ends','none']].forEach(([i,t,r])=>{const d=v(i);if(d)c.reminders.push({id:uid(),title:t,date:d,repeat:r,note:''})});
+  if(WIZ_PHOTO) c.photo=WIZ_PHOTO; WIZ_PHOTO='';
   ROOT.cars[c.id]=c; activate(c.id); save(); closeSheet(); VIEW='home'; render(); toast(c.settings.carName+' added');
 }
 
@@ -834,6 +845,33 @@ function deleteProfile(id){
   closeSheet(); VIEW='home'; render(); toast('Profile deleted');
   if(!S) welcomePopup();
 }
+/* ---- profile photo: resized + cropped to 16:10 JPEG, stored with the profile ---- */
+let WIZ_PHOTO='';
+function pickPhoto(cb){
+  const inp=document.getElementById('photoFile');
+  inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;
+    try{cb(await shrinkPhoto(f))}catch(e){toast('Could not read that image')}};
+  inp.click();
+}
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image(); await new Promise((ok,bad)=>{img.onload=ok;img.onerror=bad;img.src=url});
+    const W=960,H=600, r=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+    const w=img.naturalWidth*r,h=img.naturalHeight*r;
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    const x=cv.getContext('2d');x.fillStyle='#0b0b0c';x.fillRect(0,0,W,H);x.drawImage(img,(W-w)/2,(H-h)/2,w,h);
+    return cv.toDataURL('image/jpeg',0.78);
+  } finally { URL.revokeObjectURL(url) }
+}
+function setPhoto(){pickPhoto(d=>{const old=S.photo;S.photo=d;
+  try{ROOT.cars[S.id]=S;localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT))}catch(e){S.photo=old;toast('Not enough storage for this photo');return}
+  closeSheet();render();toast('Photo saved')})}
+function photoMenu(){openPopup(`<img src="${S.photo}" alt="" style="width:100%;border-radius:14px;display:block;margin-bottom:14px">
+  <button class="btn primary" onclick="setPhoto()">📷 Choose another photo</button>
+  <button class="btn danger" style="margin-top:10px" onclick="removePhoto()">Remove photo</button>
+  <button class="btn" style="margin-top:10px;background:none;border:0;color:var(--muted)" onclick="closeSheet()">Cancel</button>`)}
+function removePhoto(){if(!confirm('Remove this photo?'))return;delete S.photo;save();closeSheet();render();toast('Photo removed')}
 let DEFER=null;
 function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
