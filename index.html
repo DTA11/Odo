@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Odo – EV log</title>
 <meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
   --r:16px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+html,body{margin:0;overflow-x:hidden;max-width:100%;overscroll-behavior-x:none;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
 header{position:sticky;top:0;z-index:5;background:rgba(11,11,12,.92);backdrop-filter:blur(12px);
   padding:calc(var(--safe-t) + 12px) 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 header h1{font-size:18px;margin:0;letter-spacing:.3px}
@@ -34,7 +34,7 @@ nav button.on .i{filter:none}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:22px 4px 10px;font-weight:600}
 h2:first-child{margin-top:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .stat .v{font-size:22px;font-weight:650;letter-spacing:-.3px}
 .stat .l{font-size:12px;color:var(--muted)}
 .hero{background:linear-gradient(135deg,#1c1d21,#121316);padding:18px}
@@ -69,7 +69,7 @@ h2:first-child{margin-top:4px}
 /* sheet */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:none;align-items:flex-end;justify-content:center}
 .overlay.open{display:flex}
-.sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;
+.sheet{background:var(--card);width:100%;max-width:720px;max-height:92vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;border-radius:22px 22px 0 0;
   padding:18px 18px calc(18px + var(--safe-b));border-top:1px solid var(--line);animation:up .22s ease}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .sheet h3{margin:0 0 14px;font-size:18px}
@@ -77,7 +77,12 @@ label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
 input,select,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-size:16px;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(232,33,39,.5);border-color:transparent}
 textarea{min-height:64px;resize:vertical}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid>*,.two>*{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:45px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+body.lock{overflow:hidden}
+
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:#2b2d33;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
 .toast.show{opacity:1}
@@ -342,7 +347,7 @@ function go(v){VIEW=v;render();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 
 function render(){
-  if(!S){ document.getElementById('view').innerHTML=`<div class="empty" style="padding-top:60px"><div style="font-size:40px;font-weight:700">Od<span style="color:var(--accent)">o</span></div><p>Track charging, costs, service and tyres — for one car or several.</p><button class="btn primary" onclick="carWizard()">Add your first car</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
+  if(!S){ document.getElementById('view').innerHTML=`<div class="empty" style="padding-top:60px"><div style="font-size:40px;font-weight:700">Od<span style="color:var(--accent)">o</span></div><p>Track charging, costs, service and tyres — for one car or several.</p><button class="btn primary" onclick="carWizard()">Create profile</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
   document.getElementById('nav').style.display='flex';
   document.getElementById('title').innerHTML='Od<span>o</span> <small style="font-weight:500;color:var(--muted);font-size:13px">· '+esc(S.settings.carName)+(carList().length>1?' ▾':'')+'</small>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
@@ -514,9 +519,9 @@ function vSettings(){
   </div>
   <h2>Your cars</h2>
   <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',c.id===S.id?'<span class="pill ok">Active</span>':'',`switchCar('${c.id}')`)).join('')}
-  ${itemHTML('+','Add another car','Start a new profile','›','carWizard()')}</div>
+  ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>
   <h2>Danger zone</h2>
-  <div class="btns"><button class="btn danger" onclick="deleteCar()">Delete this car</button><button class="btn danger" onclick="resetAll()">Delete everything</button></div>
+  <div class="btns"><button class="btn danger" onclick="deleteCar()">Delete this profile</button><button class="btn danger" onclick="resetAll()">Delete everything</button></div>
   <div class="small muted" style="text-align:center;margin-top:20px">Odo · works offline · no account, no tracking</div>`;
 }
 function saveSettings(){
@@ -553,12 +558,12 @@ function carSwitcher(){
   if(!S) return carWizard();
   openSheet(`<h3>Your cars</h3><div class="list">
   ${carList().map(c=>itemHTML(c.id===S.id?'✓':'🚗',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,'',`switchCar('${c.id}')`)).join('')}
-  ${itemHTML('+','Add a car','Set up a new profile','›','carWizard()')}</div>`);
+  ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>`);
 }
 function switchCar(id){save();activate(id);save();closeSheet();VIEW='home';render();toast(S.settings.carName)}
 function carWizard(){
   const first=!S;
-  openSheet(`<form onsubmit="event.preventDefault();createCar()"><h3>${first?'Set up your car':'Add a car'}</h3>
+  openSheet(`<form onsubmit="event.preventDefault();createCar()"><h3>Create profile</h3>
   <h2>1 · Which car</h2>
   ${mountPicker('pk_w','',wizModel)}
   <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="w_us"></div><div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="w_wl"></div></div>
@@ -572,7 +577,7 @@ function carWizard(){
   <h2>4 · Important dates (optional)</h2>
   <div class="two"><div><label>Insurance renews</label><input type="date" id="w_ins"></div><div><label>Vignette expires</label><input type="date" id="w_vig"></div></div>
   <div class="two"><div><label>Registration due</label><input type="date" id="w_reg"></div><div><label>Warranty ends</label><input type="date" id="w_war"></div></div>
-  <div class="btns">${first?'':'<button type="button" class="btn" onclick="closeSheet()">Cancel</button>'}<button class="btn primary">Create car</button></div></form>`);
+  <div class="btns">${first?'':'<button type="button" class="btn" onclick="closeSheet()">Cancel</button>'}<button class="btn primary">Create profile</button></div></form>`);
 }
 function wizModel(id){
   const c=carById(id); if(!c) return;
@@ -596,8 +601,8 @@ function createCar(){
 }
 
 /* ============ FORMS ============ */
-function openSheet(html){document.getElementById('sheet').innerHTML=html;document.getElementById('ov').classList.add('open')}
-function closeSheet(){document.getElementById('ov').classList.remove('open')}
+function openSheet(html){const sh=document.getElementById('sheet');sh.innerHTML=html;sh.scrollTop=0;document.getElementById('ov').classList.add('open');document.body.classList.add('lock')}
+function closeSheet(){document.getElementById('ov').classList.remove('open');document.body.classList.remove('lock')}
 function v(id){const e=document.getElementById(id);return e?e.value.trim():''}
 function footer(id,delFn){return `<div class="btns">${id?`<button class="btn danger" onclick="${delFn}('${id}')">Delete</button>`:`<button class="btn" onclick="closeSheet()">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div>`}
 function upsert(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);save();closeSheet();render();toast('Saved')}
