@@ -565,6 +565,7 @@ function vCharging(){
   const nets=Object.entries(cs.byNet).sort((a,b)=>b[1].kwh-a[1].kwh);
   const fuelMax=Math.max(cs.fuel,cs.cost)||1;
   return `
+  <button class="btn" style="margin-bottom:10px" onclick="calcSheet()">🧮 Calculator — trip cost, cost per km, vs petrol</button>
   <div class="seg">${P.map(([k,l])=>`<button class="${statPeriod===k?'on':''}" onclick="statPeriod='${k}';render()">${l}</button>`).join('')}</div>
   <div class="grid">
     <div class="card stat hero"><div class="l">Total charged</div><div class="v">${num(cs.kwh)} <span class="small muted">kWh</span></div></div>
@@ -617,6 +618,49 @@ function savePrices(){
 }
 function delNet(id){if(!confirm('Remove this network? Charges already logged keep their data.'))return;S.settings.customNets=(S.settings.customNets||[]).filter(n=>n.id!==id);save();pricesSheet()}
 
+/* ============ CALCULATOR ============ */
+function calcSheet(){
+  const st=stats(), cs=chargeStats('all'), cur=esc(S.settings.currency);
+  const cons=consumption(), home=+S.settings.homePrice||0, sc=netPrice('tesla')||0.40;
+  const avg=cs.avgPpk||home;
+  const f=(id,l,val,step='0.01')=>`<div><label>${l}</label><input type="number" step="${step}" inputmode="decimal" id="${id}" value="${val}" oninput="runCalc()"></div>`;
+  openSheet(`<h3>🧮 Calculator</h3>
+  <div class="two">${f('k_km','Distance (km)',100,'1')}${f('k_cons','Consumption kWh/100 km',cons.toFixed(1),'0.1')}</div>
+  <label>Price per kWh (${cur})</label>
+  <div class="seg" style="margin-bottom:6px"><button type="button" onclick="setK('k_ppk',${home})">🏠 Home</button><button type="button" onclick="setK('k_ppk',${sc})">⚡ SC</button><button type="button" onclick="setK('k_ppk',${(+avg).toFixed(3)})">Ø My avg</button></div>
+  <input type="number" step="0.001" inputmode="decimal" id="k_ppk" value="${(+avg).toFixed(3)}" oninput="runCalc()">
+  <div class="two">${f('k_fl','Petrol car l/100 km',+S.settings.fuelL100||6.5,'0.1')}${f('k_fp','Petrol '+cur+'/l',+S.settings.fuelPrice||1.6,'0.01')}</div>
+  <div class="card" style="margin-top:12px" id="k_out"></div>
+  <h2>Your real numbers</h2>
+  <div class="card"><table>
+    <tr><td>All costs per km (incl. insurance, service…)</td><td>${st.perKm!==null?cur+' '+num(st.perKm,3):'–'}</td></tr>
+    <tr><td>Only charging per 100 km</td><td>${st.energyPerKm!==null?money(st.energyPerKm):'–'}</td></tr>
+    <tr><td>Your consumption (incl. losses)</td><td>${st.eff?num(st.eff,1)+' kWh/100 km':'–'}</td></tr>
+    <tr><td>Avg price you pay per kWh</td><td>${cs.avgPpk!==null?cur+' '+num(cs.avgPpk,3):'–'}</td></tr>
+    <tr><td>Km driven since start</td><td>${num(st.driven)} km</td></tr>
+    <tr><td>Total spent on the car</td><td>${money(st.total)}</td></tr>
+  </table></div>
+  <div class="btns"><button class="btn" onclick="closeSheet()">Close</button></div>`);
+  runCalc();
+}
+function setK(id,val){document.getElementById(id).value=val;runCalc()}
+function runCalc(){
+  const g=id=>+document.getElementById(id).value||0, cur=S.settings.currency;
+  const km=g('k_km'), cons=g('k_cons'), ppk=g('k_ppk'), fl=g('k_fl'), fp=g('k_fp');
+  const kwh=km*cons/100, cost=kwh*ppk, petrol=km*fl/100*fp, u=+S.settings.usable;
+  const row=(l,val,b)=>`<div class="row small" style="padding:5px 0"><span>${l}</span>${b?'<b>'+val+'</b>':'<span>'+val+'</span>'}</div>`;
+  document.getElementById('k_out').innerHTML=
+    row('Energy needed',num(kwh,1)+' kWh',1)+
+    row('Trip cost',money(cost),1)+
+    row('Cost per km',cur+' '+num(km?cost/km:0,3))+
+    row('Cost per 100 km',money(cons*ppk))+
+    (u?row('Battery used',num(kwh/u*100)+' % of '+num(u,1)+' kWh'+(kwh>u*0.8?' · needs ~'+Math.ceil((kwh-u*0.8)/(u*0.6))+' fast-charge stop(s)':'')):'')+
+    row('Same trip with petrol',money(petrol))+
+    row(petrol>=cost?'You save':'Extra vs petrol',money(Math.abs(petrol-cost)),1)+
+    row('Break-even electricity price',cur+' '+num(cons?fl*fp/cons:0,3)+'/kWh')+
+    row('Range per '+cur+' 10',num(ppk&&cons?10/ppk/cons*100:0)+' km');
+}
+
 /* ============ VIEWS ============ */
 let VIEW='home', costTab='all', serviceTab='due';
 function go(v){VIEW=v;render();window.scrollTo(0,0)}
@@ -655,6 +699,7 @@ function vHome(){
     <div class="row"><div><div class="l">${esc(S.settings.carName)} · Odometer</div><div class="v">${num(st.odo)} km</div></div>
     <button class="btn" style="width:auto" onclick="odoForm()">Update</button></div>
   </div>
+  <button class="btn" style="margin-bottom:10px" onclick="calcSheet()">🧮 Calculator</button>
   <div class="grid">
     <div class="card stat"><div class="v">${money(st.month)}</div><div class="l">This month</div></div>
     <div class="card stat"><div class="v">${money(st.yr)}</div><div class="l">This year</div></div>
