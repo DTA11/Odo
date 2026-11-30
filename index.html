@@ -776,7 +776,7 @@ function vTyres(){
     return itemHTML(seasonIc[t.season]||'◎',esc(t.name),[esc(t.size),num(setKm(t.id))+' km driven',age,lt?'tread '+lt.mm+' mm':''].filter(Boolean).join(' · '),si.mounted&&si.mounted.id===t.id?'<span class="pill ok">On car</span>':'',`tyreSetForm('${t.id}')`)}).join(''):'<div class="empty">Add your summer and winter sets.</div>'}</div>
   <div class="btns"><button class="btn" onclick="tyreSetForm()">+ Tyre set</button><button class="btn primary" onclick="swapForm()">Log tyre change</button></div>
   <h2>Changes</h2>
-  <div class="card list">${swaps.length?swaps.map(s=>{const t=S.tyreSets.find(x=>x.id===s.setId);return itemHTML('🔁','Mounted '+esc(t?t.name:'?'),fmtD(s.date)+(s.odo?' · '+num(s.odo)+' km':'')+(s.where?' · '+esc(s.where):''),s.cost?money(s.cost):'',`swapForm('${s.id}')`)}).join(''):'<div class="empty">No tyre changes logged.</div>'}</div>
+  <div class="card list">${swaps.length?swaps.map((s,i)=>{const t=S.tyreSets.find(x=>x.id===s.setId);const first=i===swaps.length-1;return itemHTML(first?'🚗':'🔁',(first?'First set: ':'Mounted ')+esc(t?t.name:'?'),fmtD(s.date)+(s.odo!==''&&s.odo!=null?' · '+num(s.odo)+' km':'')+(s.where?' · '+esc(s.where):''),s.cost?money(s.cost):'',`swapForm('${s.id}')`)}).join(''):'<div class="empty">No tyre changes logged.</div>'}</div>
   <h2>Tread depth</h2>
   <div class="card list">${treads.length?treads.map(r=>{const t=S.tyreSets.find(x=>x.id===r.setId);const low=+r.mm<(t&&t.season==='summer'?1.6:+S.settings.minTread)+0.5;return itemHTML('📏',num(r.mm,1)+' mm · '+esc(t?t.name:''),fmtD(r.date)+(r.note?' · '+esc(r.note):''),low?'<span class="pill warn">Low</span>':'',`treadForm('${r.id}')`)}).join(''):'<div class="empty">Measure with a coin or gauge and log it here.</div>'}</div>
   <button class="btn" onclick="treadForm()">+ Tread measurement</button>`;
@@ -907,7 +907,7 @@ function createCar(){
   const ts=v('w_tseason');
   if(ts){ const lab={winter:'Winter tyres',summer:'Summer tyres',all:'All-season tyres'};
     const set={id:uid(),name:lab[ts],season:ts,size:v('w_tsize'),bought:'',price:0}; c.tyreSets.push(set);
-    c.tyreSwaps.push({id:uid(),setId:set.id,date:today(),odo,cost:0,where:''});
+    c.tyreSwaps.push({id:uid(),setId:set.id,date:pd,odo,cost:0,where:'Delivery'});
     if(document.getElementById('w_both').checked&&ts!=='all'){const o=ts==='winter'?'summer':'winter';c.tyreSets.push({id:uid(),name:lab[o],season:o,size:v('w_tsize'),bought:'',price:0})} }
   [['w_ins','Insurance renewal','yearly'],['w_vig','Vignette expires','yearly'],['w_reg','Registration','yearly'],['w_war','Warranty ends','none']].forEach(([i,t,r])=>{const d=v(i);if(d)c.reminders.push({id:uid(),title:t,date:d,repeat:r,note:''})});
   if(WIZ_PHOTO) c.photo=WIZ_PHOTO; WIZ_PHOTO='';
@@ -919,7 +919,7 @@ function openPopup(html){openSheet(html);document.getElementById('ov').classList
 function openSheet(html){document.getElementById('ov').classList.remove('center');const sh=document.getElementById('sheet');sh.innerHTML=html;sh.scrollTop=0;document.getElementById('ov').classList.add('open');document.body.classList.add('lock')}
 function closeSheet(){document.getElementById('ov').classList.remove('open');document.body.classList.remove('lock')}
 function v(id){const e=document.getElementById(id);return e?e.value.trim():''}
-function footer(id,delFn){return `<div class="btns">${id?`<button class="btn danger" onclick="${delFn}('${id}')">Delete</button>`:`<button class="btn" onclick="closeSheet()">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div>`}
+function footer(id,delFn){return `<div class="btns">${id?`<button type="button" class="btn danger" onclick="${delFn}('${id}')">Delete</button>`:`<button type="button" class="btn" onclick="closeSheet()">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div>`}
 function upsert(arr,obj){const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);save();closeSheet();render();toast('Saved')}
 function delFrom(name,id){if(!confirm('Delete this entry?'))return;S[name]=S[name].filter(x=>x.id!==id);save();closeSheet();render();toast('Deleted')}
 const odoField=(val)=>`<label>Odometer (km)</label><input type="number" inputmode="numeric" id="f_odo" value="${val??''}" placeholder="${num(currentOdo())}">`;
@@ -1016,10 +1016,10 @@ function swapForm(id){
   <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${s.date}" required></div><div>${odoField(s.odo)}</div></div>
   <div class="two"><div><label>Cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${s.cost??''}"></div>
   <div><label>Where</label><input id="f_where" value="${esc(s.where)}"></div></div>
-  <div class="hint">Enter the odometer — it's used to count kilometres per tyre set.</div>
+  <div class="hint">Enter the odometer — it's used to count kilometres per tyre set. Use 0 for the tyres the car was delivered on. Tap a change in the list to edit or delete it.</div>
   ${footer(id,"delFrom.bind(null,'tyreSwaps')")}</form>`);
 }
-function saveSwap(id){upsert(S.tyreSwaps,{id:id||uid(),setId:v('f_set'),date:v('f_date'),odo:+v('f_odo')||currentOdo(),cost:+v('f_cost')||0,where:v('f_where')})}
+function saveSwap(id){upsert(S.tyreSwaps,{id:id||uid(),setId:v('f_set'),date:v('f_date'),odo:v('f_odo')===''?currentOdo():+v('f_odo'),cost:+v('f_cost')||0,where:v('f_where')})}
 
 function treadForm(id){
   if(!S.tyreSets.length){toast('Add a tyre set first');return tyreSetForm()}
