@@ -225,14 +225,14 @@ const CHARGE_TYPES = {home:['🏠','Home'], supercharger:['⚡','Supercharger / 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function blank(){
   return {
-    settings:{carName:'My car', model:'', usable:0, wltp:0, tyreSize:'', currency:'€', homePrice:0.15, superPrice:0.40, purchaseDate:today(), startOdo:0, winterStart:'11-15', winterEnd:'03-15', minTread:3},
+    settings:{carName:'My car', model:'', usable:0, wltp:0, tyreSize:'', currency:'€', homePrice:0.15, superPrice:0.40, fuelPrice:1.60, fuelL100:6.5, netPrices:{}, customNets:[], purchaseDate:today(), startOdo:0, winterStart:'11-15', winterEnd:'03-15', minTread:3},
     charges:[], expenses:[], services:[], tasks:DEFAULT_TASKS.map(t=>({id:uid(),...t})),
     tyreSets:[], tyreSwaps:[], treads:[], reminders:[], odoLog:[]
   };
 }
 /* Storage: ROOT holds every car profile; S is the active car (same shape as before). */
 const ROOT_KEY='odo.v2';
-const GLOBAL_KEYS=['currency','homePrice','superPrice','winterStart','winterEnd','minTread'];
+const GLOBAL_KEYS=['currency','homePrice','superPrice','fuelPrice','fuelL100','netPrices','customNets','winterStart','winterEnd','minTread'];
 let ROOT, S;
 function normalize(c){const b=blank();for(const k in b){if(c[k]===undefined)c[k]=b[k]}c.settings={...b.settings,...c.settings};if(!c.id)c.id=uid();return c}
 function load(){
@@ -366,6 +366,198 @@ function stats(){
     avgKwh: kwhTotal>0? chargeTotal/kwhTotal : null};
 }
 
+/* ============ CHARGING NETWORKS ============ */
+// kind: home | supercharger | public | work  (drives colours + stats). speed: default AC/DC.
+// price: default €/kWh for pay-as-you-go (checked Nov 2026, varies by country/site — editable in Settings).
+const NETWORKS=[
+  {id:'home',name:'Home',ic:'🏠',kind:'home',speed:'ac'},
+  {id:'tesla',name:'Tesla Supercharger',ic:'⚡',kind:'supercharger',speed:'dc',price:0.40},
+  {id:'ionity',name:'IONITY',ic:'🔵',kind:'public',speed:'dc',price:0.69},
+  {id:'petrol',name:'Petrol',ic:'⛽',kind:'public',speed:'dc',price:0.47},
+  {id:'gremo',name:'Gremo na elektriko',ic:'🔌',kind:'public',speed:'ac'},
+  {id:'elen',name:'ELEN (HEP)',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'lidl',name:'Lidl',ic:'🛒',kind:'public',speed:'dc'},
+  {id:'kaufland',name:'Kaufland',ic:'🛒',kind:'public',speed:'dc'},
+  {id:'omv',name:'OMV eMotion',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'smatrics',name:'Smatrics',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'enbw',name:'EnBW',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'fastned',name:'Fastned',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'allego',name:'Allego',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'shell',name:'Shell Recharge',ic:'🐚',kind:'public',speed:'dc'},
+  {id:'aral',name:'Aral pulse',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'electra',name:'Electra',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'total',name:'TotalEnergies',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'atlante',name:'Atlante',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'ewiva',name:'Ewiva',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'freetox',name:'Free To X',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'zunder',name:'Zunder',ic:'🔌',kind:'public',speed:'dc'},
+  {id:'other',name:'Other public charger',ic:'🔌',kind:'public',speed:'ac'},
+  {id:'work',name:'Work / free',ic:'🏢',kind:'work',speed:'ac',price:0},
+];
+const KINDS={home:{l:'Home',ic:'🏠',col:'#4a7dff'},supercharger:{l:'Supercharger',ic:'⚡',col:'#e82127'},public:{l:'Other chargers',ic:'🔌',col:'#9a9ca3'},work:{l:'Work / free',ic:'🏢',col:'#f5a623'}};
+const CURRENCIES=[['€','€ Euro'],['$','$ US dollar'],['£','£ Pound'],['CHF','CHF Swiss franc'],['kr','kr Krona / krone'],['zł','zł Złoty'],['Kč','Kč Koruna'],['Ft','Ft Forint']];
+function allNets(){return [...NETWORKS.slice(0,-1),...(S.settings.customNets||[]),NETWORKS[NETWORKS.length-1]]}
+function netById(id){return allNets().find(n=>n.id===id)||NETWORKS.find(n=>n.id==='other')}
+function netPrice(id){
+  if(id==='home') return +S.settings.homePrice||0;
+  const p=(S.settings.netPrices||{})[id]; if(p!==undefined&&p!==null&&p!=='') return +p;
+  if(id==='tesla') return +S.settings.superPrice||0.40;
+  const n=netById(id); return n.price??null;
+}
+// old records only had type → map to a network
+function chargeNet(c){return c.net||({home:'home',supercharger:'tesla',work:'work'})[c.type]||'other'}
+function chargeKind(c){return netById(chargeNet(c)).kind}
+function chargeSpeed(c){return c.speed||netById(chargeNet(c)).speed}
+function chargeLabel(c){const n=netById(chargeNet(c));return [n.ic,n.name]}
+function netOptions(sel){
+  const g=(t,arr)=>`<optgroup label="${t}">${arr.map(n=>`<option value="${n.id}" ${n.id===sel?'selected':''}>${n.ic} ${esc(n.name)}</option>`).join('')}</optgroup>`;
+  const nets=allNets();
+  return g('Most used',nets.filter(n=>['home','tesla','work'].includes(n.id)))+g('Public networks',nets.filter(n=>n.kind==='public'));
+}
+
+function chargeForm(id){
+  const c=S.charges.find(x=>x.id===id)||{date:today(),net:S.lastNet||'home'};
+  const net=chargeNet(c), sp=chargeSpeed(c);
+  openSheet(`<form onsubmit="event.preventDefault();saveCharge('${id||''}')"><h3>${id?'Edit':'Log'} charging</h3>
+  <label>Where did you charge?</label><select id="f_net" onchange="netChanged()">${netOptions(net)}</select>
+  <div class="seg" style="margin:8px 0 0" id="f_speed" data-v="${sp}"><button type="button" class="${sp==='ac'?'on':''}" onclick="setSpeed('ac')">AC · slow</button><button type="button" class="${sp==='dc'?'on':''}" onclick="setSpeed('dc')">DC · fast</button></div>
+  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${c.date}" required></div><div>${odoField(c.odo)}</div></div>
+  <div class="two"><div><label>Energy (kWh)</label><input type="number" step="0.01" inputmode="decimal" id="f_kwh" value="${c.kwh??''}" oninput="this.dataset.auto='';calcCharge()" required></div>
+  <div><label>Price / kWh (${esc(S.settings.currency)})</label><input type="number" step="0.001" inputmode="decimal" id="f_ppk" value="${c.ppk??''}" oninput="calcCharge()"></div></div>
+  <label>Total cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${c.cost??''}">
+  <div class="hint" id="ppkHint">Fill kWh + price and the total is calculated — or just type the total from the receipt / app.</div>
+  <div class="two"><div><label>Battery from %</label><input type="number" inputmode="numeric" id="f_s1" value="${c.soc1??''}" oninput="socToKwh()"></div><div><label>to %</label><input type="number" inputmode="numeric" id="f_s2" value="${c.soc2??''}" oninput="socToKwh()"></div></div>
+  ${S.settings.usable?`<div class="hint" id="socHint">Enter battery % and kWh is estimated from your ${num(S.settings.usable,1)} kWh battery.</div>`:''}
+  <label>Location (optional)</label><input id="f_place" value="${esc(c.place)}" placeholder="e.g. Ljubljana BTC">
+  ${footer(id,"delFrom.bind(null,'charges')")}</form>`);
+  if(!id) netChanged(); else priceHint();
+}
+function setSpeed(s){const e=document.getElementById('f_speed');e.dataset.v=s;e.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',(i?'dc':'ac')===s));socToKwh()}
+function priceHint(){const p=netPrice(v('f_net')),h=document.getElementById('ppkHint');if(h)h.textContent=p===null?'No saved price for this network yet — enter it once and Odo remembers it.':'Saved price for this network: '+S.settings.currency+' '+num(p,3)+'/kWh (change in Settings → Charging prices).'}
+function netChanged(){
+  const n=netById(v('f_net')); setSpeed(n.speed);
+  const p=netPrice(n.id), ppk=document.getElementById('f_ppk'); ppk.value=p===null?'':p; priceHint(); calcCharge();
+}
+function socToKwh(){
+  const u=+S.settings.usable, a=+v('f_s1'), b=+v('f_s2'), k=document.getElementById('f_kwh');
+  if(!u||v('f_s1')===''||v('f_s2')===''||b<=a) return;
+  if(!k.value||k.dataset.auto){ const loss=document.getElementById('f_speed').dataset.v==='dc'?1.03:1.1;
+    k.value=((b-a)/100*u*loss).toFixed(1); k.dataset.auto='1'; calcCharge();
+    const h=document.getElementById('socHint'); if(h) h.textContent='Estimated '+k.value+' kWh incl. ~'+Math.round((loss-1)*100)+'% charging loss. Overwrite with the exact number if you have it.'; }
+}
+function calcCharge(){
+  const k=+v('f_kwh'), p=v('f_ppk');
+  if(k&&p!=='') document.getElementById('f_cost').value=(k*+p).toFixed(2);
+}
+function saveCharge(id){
+  const net=v('f_net'), n=netById(net), ppk=v('f_ppk');
+  // remember the price per network for next time
+  if(ppk!==''&&net!=='home'){ S.settings.netPrices={...(S.settings.netPrices||{}),[net]:+ppk}; if(net==='tesla') S.settings.superPrice=+ppk }
+  S.lastNet=net;
+  upsert(S.charges,{id:id||uid(),net,type:n.kind,speed:document.getElementById('f_speed').dataset.v,date:v('f_date'),odo:+v('f_odo')||null,kwh:+v('f_kwh')||0,ppk:ppk===''?null:+ppk,
+    cost:+v('f_cost')||0,soc1:v('f_s1')===''?null:+v('f_s1'),soc2:v('f_s2')===''?null:+v('f_s2'),place:v('f_place')});
+}
+
+/* ============ CHARGING STATISTICS ============ */
+let statPeriod='12m';
+function periodRange(p){
+  const t=new Date(); const y=t.getFullYear();
+  if(p==='12m'){const s=new Date(y,t.getMonth()-11,1);return [ymd(s),today(),'Last 12 months']}
+  if(p==='year') return [y+'-01-01',today(),String(y)];
+  if(p==='last') return [(y-1)+'-01-01',(y-1)+'-12-31',String(y-1)];
+  const first=S.charges.map(c=>c.date).sort()[0]||today(); return [first,today(),'All time'];
+}
+function monthsBetween(a,b){const out=[];let d=new Date(+a.slice(0,4),+a.slice(5,7)-1,1);const e=new Date(+b.slice(0,4),+b.slice(5,7)-1,1);while(d<=e&&out.length<60){out.push(ymd(d).slice(0,7));d=new Date(d.getFullYear(),d.getMonth()+1,1)}return out}
+function consumption(){const st=stats();return st.eff||(wltpWhkm()?wltpWhkm()/10*1.1:17)} // kWh/100 km incl. losses
+function chargeStats(p){
+  const [a,b,label]=periodRange(p);
+  const list=S.charges.filter(c=>c.date>=a&&c.date<=b);
+  const kwh=list.reduce((s,c)=>s+(+c.kwh||0),0), cost=list.reduce((s,c)=>s+chargeCost(c),0);
+  const byKind={home:{kwh:0,cost:0,n:0},supercharger:{kwh:0,cost:0,n:0},public:{kwh:0,cost:0,n:0},work:{kwh:0,cost:0,n:0}};
+  const byNet={}, months={}, places=new Set();
+  list.forEach(c=>{const k=chargeKind(c),n=chargeNet(c),m=c.date.slice(0,7);
+    byKind[k].kwh+=+c.kwh||0;byKind[k].cost+=chargeCost(c);byKind[k].n++;
+    (byNet[n]=byNet[n]||{kwh:0,cost:0,n:0});byNet[n].kwh+=+c.kwh||0;byNet[n].cost+=chargeCost(c);byNet[n].n++;
+    (months[m]=months[m]||{home:0,supercharger:0,public:0,work:0,cost:0});months[m][k]+=+c.kwh||0;months[m].cost+=chargeCost(c);
+    if(k!=='home'&&k!=='work') places.add(n+'|'+(c.place||'').trim().toLowerCase());});
+  const cons=consumption(), km=kwh/cons*100;
+  const fuel=km*(+S.settings.fuelL100||6.5)/100*(+S.settings.fuelPrice||1.6);
+  const priced=list.filter(c=>+c.kwh>0&&chargeCost(c)>0).map(c=>chargeCost(c)/c.kwh);
+  return {a,b,label,list,kwh,cost,byKind,byNet,months,km,fuel,saved:fuel-cost,cons,
+    dc:list.filter(c=>chargeSpeed(c)==='dc').length,places:places.size,
+    avgPpk:kwh?cost/kwh:null,avgSess:list.length?kwh/list.length:null,
+    minPpk:priced.length?Math.min(...priced):null,maxPpk:priced.length?Math.max(...priced):null,
+    per100:km?cost/km*100:null};
+}
+function monthChart(cs){
+  const ms=monthsBetween(cs.a,cs.b); const order=['home','supercharger','public','work'];
+  const max=Math.max(1,...ms.map(m=>{const d=cs.months[m];return d?order.reduce((s,k)=>s+d[k],0):0}));
+  const W=340,H=150,bw=Math.min(14,(W-40)/ms.length*.55),step=(W-40)/ms.length;
+  let bars='';
+  ms.forEach((m,i)=>{const d=cs.months[m];const x=8+i*step+step/2-bw/2;let y=H-22;
+    if(!d||!order.some(k=>d[k])){bars+=`<circle cx="${x+bw/2}" cy="${y-2}" r="2.5" fill="#3a3c42"/>`}
+    else order.forEach(k=>{if(!d[k])return;const h=Math.max(3,d[k]/max*(H-40));y-=h;bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${h-1.5}" rx="${bw/2>4?4:bw/2}" fill="${KINDS[k].col}"/>`});
+    if(ms.length<=12||i%Math.ceil(ms.length/12)===0) bars+=`<text x="${x+bw/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="#9a9ca3">${new Date(m+'-01').toLocaleString(undefined,{month:'narrow'})}</text>`});
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="kWh per month"><line x1="6" x2="${W-34}" y1="18" y2="18" stroke="#2a2c31"/><text x="${W-30}" y="22" font-size="11" fill="#9a9ca3">${num(max)}</text><text x="${W-30}" y="${H-24}" font-size="11" fill="#9a9ca3">0</text><text x="${W-30}" y="34" font-size="10" fill="#9a9ca3">kWh</text>${bars}</svg>`;
+}
+function vCharging(){
+  const st=stats(); const cs=chargeStats(statPeriod); const list=[...cs.list].sort(byDateDesc); const cur=S.settings.currency;
+  const tot=cs.kwh||1; const P=[['12m','12 months'],['year','This year'],['last','Last year'],['all','All']];
+  const nets=Object.entries(cs.byNet).sort((a,b)=>b[1].kwh-a[1].kwh);
+  const fuelMax=Math.max(cs.fuel,cs.cost)||1;
+  return `
+  <div class="seg">${P.map(([k,l])=>`<button class="${statPeriod===k?'on':''}" onclick="statPeriod='${k}';render()">${l}</button>`).join('')}</div>
+  <div class="grid">
+    <div class="card stat hero"><div class="l">Total charged</div><div class="v">${num(cs.kwh)} <span class="small muted">kWh</span></div></div>
+    <div class="card stat"><div class="l">Total spent</div><div class="v">${money(cs.cost)}</div></div>
+  </div>
+  <div class="card">${cs.list.length?monthChart(cs):'<div class="empty">No charging in this period. Tap + to log one.</div>'}
+    <div class="grid" style="margin-top:10px">${Object.entries(KINDS).map(([k,K])=>`<div class="row" style="justify-content:flex-start;gap:10px;opacity:${cs.byKind[k].kwh?1:.5}"><span style="width:34px;height:34px;border-radius:50%;background:${K.col};display:grid;place-items:center;flex:none">${K.ic}</span><div><b style="font-size:14px">${K.l}</b><div class="small muted">${num(cs.byKind[k].kwh)} kWh · ${num(cs.byKind[k].kwh/tot*100)}%</div></div></div>`).join('')}</div>
+  </div>
+  <h2>Saved vs petrol</h2>
+  <div class="card">
+    <div class="grid"><div class="stat"><div class="l">Saved</div><div class="v" style="color:${cs.saved>=0?'var(--ok)':'var(--bad)'}">${money(cs.saved)}</div></div><div class="stat"><div class="l">Range added</div><div class="v">${num(cs.km)} <span class="small muted">km</span></div></div></div>
+    <div class="small row" style="margin-top:12px"><span>⚡ Electricity</span><b>${money(cs.cost)}</b></div><div class="bar"><i style="width:${cs.cost/fuelMax*100}%;background:var(--ok)"></i></div>
+    <div class="small row" style="margin-top:8px"><span>⛽ Same km on petrol</span><b>${money(cs.fuel)}</b></div><div class="bar"><i style="width:${cs.fuel/fuelMax*100}%;background:#6b6e76"></i></div>
+    <div class="hint" style="margin-top:8px">Range added = kWh ÷ ${num(cs.cons,1)} kWh/100 km. Petrol car: ${num(+S.settings.fuelL100||6.5,1)} l/100 km at ${cur} ${num(+S.settings.fuelPrice||1.6,2)}/l — change in Settings.</div>
+  </div>
+  <h2>Details</h2>
+  <div class="grid">
+    <div class="card stat"><div class="v">${cs.list.length}</div><div class="l">Charging sessions</div></div>
+    <div class="card stat"><div class="v">${cs.dc}</div><div class="l">Fast (DC) sessions</div></div>
+    <div class="card stat"><div class="v">${cs.avgPpk!==null?cur+' '+num(cs.avgPpk,3):'–'}</div><div class="l">Avg price / kWh</div></div>
+    <div class="card stat"><div class="v">${cs.per100!==null?money(cs.per100):'–'}</div><div class="l">Cost per 100 km</div></div>
+    <div class="card stat"><div class="v">${cs.avgSess!==null?num(cs.avgSess,1):'–'}</div><div class="l">Avg kWh / session</div></div>
+    <div class="card stat"><div class="v">${cs.places}</div><div class="l">Different public chargers</div></div>
+    <div class="card stat"><div class="v">${cs.minPpk!==null?cur+' '+num(cs.minPpk,2):'–'}</div><div class="l">Cheapest / kWh</div></div>
+    <div class="card stat"><div class="v">${cs.maxPpk!==null?cur+' '+num(cs.maxPpk,2):'–'}</div><div class="l">Most expensive / kWh</div></div>
+    <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km (all time)</div></div>
+    <div class="card stat"><div class="v">${S.settings.usable&&st.eff?num(S.settings.usable/(st.eff/1.1)*100):'–'}</div><div class="l">Real range, km</div></div>
+  </div>
+  ${nets.length?`<h2>By network</h2><div class="card">${nets.map(([id,d])=>{const n=netById(id);return `<div class="small row" style="margin-top:8px"><span>${n.ic} ${esc(n.name)} <span class="muted">· ${d.n}×</span></span><span><b>${num(d.kwh)} kWh</b> <span class="muted">· ${d.kwh?cur+' '+num(d.cost/d.kwh,2)+'/kWh':''}</span></span></div><div class="bar"><i style="width:${d.kwh/tot*100}%;background:${KINDS[n.kind].col}"></i></div>`}).join('')}</div>`:''}
+  ${wltpWhkm()&&st.eff?`<div class="card" style="margin-top:10px"><div class="row small"><span>You vs official (incl. charging loss)</span><b>${num(st.eff,1)} vs ${num(wltpWhkm()/10,1)} kWh/100 km</b></div><div class="bar"><i style="width:${Math.min(100,wltpWhkm()/10/st.eff*100)}%;background:var(--ok)"></i></div></div>`:''}
+  <h2>Charging log · ${esc(cs.label)}</h2>
+  <div class="card list">${list.length?list.map(c=>{const [ic,nm]=chargeLabel(c);return itemHTML(ic,esc(nm)+' · '+num(c.kwh,1)+' kWh',fmtD(c.date)+' · '+(chargeSpeed(c)==='dc'?'DC':'AC')+(c.odo?' · '+num(c.odo)+' km':'')+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)}).join(''):'<div class="empty">No charges in this period.</div>'}</div>`;
+}
+
+/* ---- Settings: charging prices per network ---- */
+function pricesSheet(){
+  const cur=S.settings.currency;
+  openSheet(`<h3>Charging prices</h3><div class="hint" style="margin:-6px 0 10px">Pay-as-you-go price per kWh. Defaults are typical Nov 2026 prices and differ by country, site and subscription — set what you actually pay. Logging a charge with a new price updates it here.</div>
+  ${allNets().filter(n=>n.id!=='home').map(n=>`<div class="row" style="margin-top:8px"><span style="flex:1">${n.ic} ${esc(n.name)}${n.custom?` <button type="button" class="trash" style="font-size:14px;padding:2px 6px" onclick="delNet('${n.id}')">🗑</button>`:''}</span><input style="width:110px" type="number" step="0.001" inputmode="decimal" data-net="${n.id}" placeholder="${cur} / kWh" value="${netPrice(n.id)??''}"></div>`).join('')}
+  <h2>Add your own</h2><div class="two"><div><input id="n_name" placeholder="Network name"></div><div><input id="n_price" type="number" step="0.001" inputmode="decimal" placeholder="${cur} / kWh"></div></div>
+  <div class="seg" style="margin-top:8px" id="n_speed" data-v="dc"><button type="button" onclick="this.parentNode.dataset.v='ac';this.classList.add('on');this.nextElementSibling.classList.remove('on')">AC</button><button type="button" class="on" onclick="this.parentNode.dataset.v='dc';this.classList.add('on');this.previousElementSibling.classList.remove('on')">DC</button></div>
+  <div class="btns"><button class="btn" onclick="closeSheet()">Cancel</button><button class="btn primary" onclick="savePrices()">Save</button></div>`);
+}
+function savePrices(){
+  const np={...(S.settings.netPrices||{})};
+  document.querySelectorAll('[data-net]').forEach(i=>{if(i.value==='')delete np[i.dataset.net];else np[i.dataset.net]=+i.value});
+  S.settings.netPrices=np; if(np.tesla!==undefined) S.settings.superPrice=np.tesla;
+  const nm=v('n_name'); if(nm){const id='c_'+uid();S.settings.customNets=[...(S.settings.customNets||[]),{id,name:nm,ic:'📍',kind:'public',speed:document.getElementById('n_speed').dataset.v,custom:1}];if(v('n_price')!=='')np[id]=+v('n_price')}
+  save(); closeSheet(); render(); toast('Prices saved');
+}
+function delNet(id){if(!confirm('Remove this network? Charges already logged keep their data.'))return;S.settings.customNets=(S.settings.customNets||[]).filter(n=>n.id!==id);save();pricesSheet()}
+
 /* ============ VIEWS ============ */
 let VIEW='home', costTab='all', serviceTab='due';
 function go(v){VIEW=v;render();window.scrollTo(0,0)}
@@ -392,7 +584,7 @@ function itemHTML(ic,t,s,amt,onclick){
 function vHome(){
   const st=stats(); const up=upcoming().slice(0,5);
   const recent=[
-    ...S.charges.map(c=>({date:c.date,odo:c.odo,h:itemHTML(CHARGE_TYPES[c.type]?.[0]||'⚡',(CHARGE_TYPES[c.type]?.[1]||'Charge')+(c.kwh?' · '+num(c.kwh,1)+' kWh':''),fmtD(c.date)+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)})),
+    ...S.charges.map(c=>({date:c.date,odo:c.odo,h:itemHTML(chargeLabel(c)[0],esc(chargeLabel(c)[1])+(c.kwh?' · '+num(c.kwh,1)+' kWh':''),fmtD(c.date)+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)})),
     ...S.expenses.map(e=>({date:e.date,odo:e.odo,h:itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date),money(e.amount),`costForm('${e.id}')`)})),
     ...S.services.map(s=>({date:s.date,odo:s.odo,h:itemHTML('🔧',esc(s.title),fmtD(s.date),money(s.cost),`serviceForm('${s.id}')`)}))
   ].sort(byDateDesc).slice(0,5);
@@ -420,24 +612,6 @@ function vHome(){
   </div>
   <h2>Recent</h2>
   <div class="card list">${recent.length?recent.map(r=>r.h).join(''):'<div class="empty">Nothing logged yet. Tap + to add your first charge or cost.</div>'}</div>`;
-}
-
-function vCharging(){
-  const st=stats(); const list=[...S.charges].sort(byDateDesc);
-  const byType={}; S.charges.forEach(c=>{byType[c.type]=(byType[c.type]||0)+(+c.kwh||0)});
-  const tot=Object.values(byType).reduce((a,b)=>a+b,0)||1;
-  return `
-  <div class="grid">
-    <div class="card stat"><div class="v">${num(st.kwhTotal)}</div><div class="l">kWh charged</div></div>
-    <div class="card stat"><div class="v">${money(st.chargeTotal)}</div><div class="l">Spent on charging</div></div>
-    <div class="card stat"><div class="v">${st.avgKwh!==null?S.settings.currency+' '+num(st.avgKwh,3):'–'}</div><div class="l">Avg price / kWh</div></div>
-    <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km</div></div>
-  </div>
-  ${S.charges.length?`<div class="card">${Object.entries(byType).map(([k,v])=>`<div class="small row" style="margin-top:6px"><span>${CHARGE_TYPES[k]?.[0]||''} ${CHARGE_TYPES[k]?.[1]||k}</span><span class="muted">${num(v)} kWh · ${num(v/tot*100)}%</span></div><div class="bar"><i style="width:${v/tot*100}%"></i></div>`).join('')}</div>`:''}
-  ${wltpWhkm()&&st.eff?`<div class="card"><div class="row small"><span>You vs official (incl. charging loss)</span><b>${num(st.eff,1)} vs ${num(wltpWhkm()/10,1)} kWh/100 km</b></div><div class="bar"><i style="width:${Math.min(100,wltpWhkm()/10/st.eff*100)}%;background:var(--ok)"></i></div><div class="small muted" style="margin-top:6px">${st.eff<=wltpWhkm()/10*1.15?'Close to the official figure — nice driving.':'Higher than official — normal in winter, on motorways or with short trips.'}</div></div>`:''}
-  <div class="small muted" style="margin:6px 4px">kWh/100 km uses energy you put in, so it includes charging losses — a little higher than the car's trip meter.</div>
-  <h2>Charging log</h2>
-  <div class="card list">${list.length?list.map(c=>itemHTML(CHARGE_TYPES[c.type]?.[0]||'⚡',(CHARGE_TYPES[c.type]?.[1]||'Charge')+' · '+num(c.kwh,1)+' kWh',fmtD(c.date)+(c.odo?' · '+num(c.odo)+' km':'')+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)).join(''):'<div class="empty">No charges yet. Tap + to log one.</div>'}</div>`;
 }
 
 function vCosts(){
@@ -529,10 +703,12 @@ function vSettings(){
   </div>
   <h2>Prices</h2>
   <div class="card">
-    <div class="two"><div><label>Currency symbol</label><input id="s_cur" value="${esc(s.currency)}"></div>
+    <div class="two"><div><label>Currency</label><select id="s_cur">${CURRENCIES.some(c=>c[0]===s.currency)?'':`<option value="${esc(s.currency)}" selected>${esc(s.currency)}</option>`}${CURRENCIES.map(([k,l])=>`<option value="${k}" ${s.currency===k?'selected':''}>${l}</option>`).join('')}</select></div>
     <div><label>Home price / kWh</label><input type="number" step="0.001" inputmode="decimal" id="s_hp" value="${s.homePrice}"></div></div>
-    <label>Supercharger default / kWh</label><input type="number" step="0.001" inputmode="decimal" id="s_sp" value="${s.superPrice}">
-    <div class="hint">Used to pre-fill the cost when you log a charge. You can always overwrite it.</div>
+    <div class="hint">Changing currency only changes the symbol — amounts already logged are not converted.</div>
+    <div class="row" style="margin-top:12px"><div><b>Charging networks</b><div class="small muted">Supercharger, IONITY, Petrol, Lidl… price per kWh</div></div><button type="button" class="btn" style="width:auto" onclick="pricesSheet()">Edit</button></div>
+    <div class="two" style="margin-top:6px"><div><label>Petrol price / litre</label><input type="number" step="0.001" inputmode="decimal" id="s_fp" value="${s.fuelPrice}"></div><div><label>Petrol car l/100 km</label><input type="number" step="0.1" inputmode="decimal" id="s_fl" value="${s.fuelL100}"></div></div>
+    <div class="hint">Used for “Saved vs petrol” in Charging.</div>
   </div>
   <h2>Winter tyres</h2>
   <div class="card">
@@ -561,7 +737,7 @@ function saveSettings(){
   const md=/^\d\d-\d\d$/;
   if(!md.test(g('s_ws'))||!md.test(g('s_we'))) return toast('Use MM-DD format, e.g. 11-15');
   Object.assign(S.settings,{plate:g('s_plate'),model:(PK.pk_s||{}).value||'',usable:+g('s_us')||0,wltp:+g('s_wl')||0,tyreSize:g('s_ts'),carName:g('s_car')||'My car',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
-    homePrice:+g('s_hp')||0,superPrice:+g('s_sp')||0,winterStart:g('s_ws'),winterEnd:g('s_we'),minTread:+g('s_mt')||3});
+    homePrice:+g('s_hp')||0,fuelPrice:+g('s_fp')||0,fuelL100:+g('s_fl')||0,winterStart:g('s_ws'),winterEnd:g('s_we'),minTread:+g('s_mt')||3});
   save();toast('Settings saved');render();
 }
 
@@ -653,41 +829,6 @@ function quickAdd(){
   ${itemHTML('📅','Reminder','A date to remember','›','closeSheet();reminderForm()')}
   ${itemHTML('🧭','Odometer','Just update mileage','›','closeSheet();odoForm()')}
   </div>`);
-}
-
-function chargeForm(id){
-  const c=S.charges.find(x=>x.id===id)||{type:'home',date:today()};
-  openSheet(`<form onsubmit="event.preventDefault();saveCharge('${id||''}')"><h3>${id?'Edit':'Log'} charging</h3>
-  <label>Type</label><select id="f_type" onchange="calcCharge(true)">${Object.entries(CHARGE_TYPES).map(([k,[i,l]])=>`<option value="${k}" ${c.type===k?'selected':''}>${i} ${l}</option>`).join('')}</select>
-  <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${c.date}" required></div><div>${odoField(c.odo)}</div></div>
-  <div class="two"><div><label>Energy (kWh)</label><input type="number" step="0.01" inputmode="decimal" id="f_kwh" value="${c.kwh??''}" oninput="this.dataset.auto='';calcCharge()" required></div>
-  <div><label>Price / kWh</label><input type="number" step="0.001" inputmode="decimal" id="f_ppk" value="${c.ppk??''}" oninput="calcCharge()"></div></div>
-  <label>Total cost (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_cost" value="${c.cost??''}">
-  <div class="hint">Fill kWh + price and the total is calculated — or just type the total from the receipt / Tesla app.</div>
-  <div class="two"><div><label>Battery from %</label><input type="number" inputmode="numeric" id="f_s1" value="${c.soc1??''}" oninput="socToKwh()"></div><div><label>to %</label><input type="number" inputmode="numeric" id="f_s2" value="${c.soc2??''}" oninput="socToKwh()"></div></div>
-  ${S.settings.usable?`<div class="hint" id="socHint">Enter battery % and kWh is estimated from your ${num(S.settings.usable,1)} kWh battery.</div>`:''}
-  <label>Location</label><input id="f_place" value="${esc(c.place)}" placeholder="e.g. Home, Ljubljana SC">
-  ${footer(id,"delFrom.bind(null,'charges')")}</form>`);
-  if(!id) calcCharge(true);
-}
-function socToKwh(){
-  const u=+S.settings.usable, a=+v('f_s1'), b=+v('f_s2'), k=document.getElementById('f_kwh');
-  if(!u||v('f_s1')===''||v('f_s2')===''||b<=a) return;
-  if(!k.value||k.dataset.auto){ const t=v('f_type'); const loss=(t==='home'||t==='work'||t==='public')?1.1:1.03;
-    k.value=((b-a)/100*u*loss).toFixed(1); k.dataset.auto='1'; calcCharge();
-    const h=document.getElementById('socHint'); if(h) h.textContent='Estimated '+k.value+' kWh incl. ~'+Math.round((loss-1)*100)+'% charging loss. Overwrite with the exact number if you have it.'; }
-}
-function calcCharge(typeChanged){
-  const t=v('f_type'); const ppk=document.getElementById('f_ppk');
-  if(typeChanged){
-    ppk.value = t==='home'?S.settings.homePrice : t==='supercharger'?S.settings.superPrice : t==='work'?0 : (ppk.value||'');
-  }
-  const k=+v('f_kwh'), p=+ppk.value;
-  if(k&&ppk.value!=='') document.getElementById('f_cost').value=(k*p).toFixed(2);
-}
-function saveCharge(id){
-  upsert(S.charges,{id:id||uid(),type:v('f_type'),date:v('f_date'),odo:+v('f_odo')||null,kwh:+v('f_kwh')||0,ppk:v('f_ppk')===''?null:+v('f_ppk'),
-    cost:+v('f_cost')||0,soc1:v('f_s1')===''?null:+v('f_s1'),soc2:v('f_s2')===''?null:+v('f_s2'),place:v('f_place')});
 }
 
 function costForm(id){
@@ -813,7 +954,7 @@ function download(name,data,type){const b=new Blob([data],{type});const a=docume
 function exportJSON(){save();download('odo-backup-'+today()+'.json',JSON.stringify(ROOT,null,1),'application/json');toast('Backup of all cars downloaded')}
 function exportCSV(){
   const rows=[['type','date','category','description','odometer_km','kwh','amount']];
-  S.charges.forEach(c=>rows.push(['charging',c.date,c.type,c.place||'',c.odo||'',c.kwh||'',c.cost||0]));
+  S.charges.forEach(c=>rows.push(['charging',c.date,netById(chargeNet(c)).name+' '+chargeSpeed(c).toUpperCase(),c.place||'',c.odo||'',c.kwh||'',c.cost||0]));
   S.expenses.forEach(e=>rows.push(['cost',e.date,e.cat,e.title||'',e.odo||'','',e.amount||0]));
   S.services.forEach(s=>rows.push(['service',s.date,'service',s.title||'',s.odo||'','',s.cost||0]));
   S.tyreSets.forEach(t=>t.price&&rows.push(['tyres',t.bought||'','tyre set',t.name,'','',t.price]));
