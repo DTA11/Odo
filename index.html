@@ -89,6 +89,15 @@ body.lock{overflow:hidden}
 .welcome .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:26px 0 22px;text-align:left}
 .welcome .feat div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px;color:var(--muted)}
 .welcome .feat b{display:block;color:var(--text);font-size:14px;margin-bottom:2px}
+.profbtn{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text)!important;vertical-align:middle;max-width:42vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.profbtn .chev{color:var(--muted)!important;font-size:11px}
+.hbtns{display:flex;align-items:center;gap:4px}
+.installbtn{display:none;align-items:center;gap:5px;background:var(--accent);color:#fff;border:0;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.installbtn.show{display:inline-flex}
+.steps{text-align:left;margin:4px 0 16px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.steps li:last-child{border-bottom:0}
+.steps li:before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
 .trash{background:none;border:0;color:var(--bad);font-size:18px;padding:8px;cursor:pointer;flex:none}
 
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
@@ -102,7 +111,7 @@ td:last-child{text-align:right;font-weight:600}
 <body>
 <header>
   <h1 id="title" onclick="carSwitcher()" style="cursor:pointer">Od<span>o</span></h1>
-  <button class="iconbtn" onclick="go('settings')" aria-label="Settings">⚙︎</button>
+  <div class="hbtns"><button class="installbtn" id="installBtn" onclick="installApp()">⬇ Install</button><button class="iconbtn" onclick="go('settings')" aria-label="Settings">⚙︎</button></div>
 </header>
 <main id="view"></main>
 <button class="fab" id="fab" aria-label="Add">+</button>
@@ -361,7 +370,7 @@ function render(){
   <button class="btn primary" onclick="carWizard()">Create profile</button>
   <button class="btn" style="margin-top:10px" onclick="document.getElementById('importFile').click()">Restore a backup</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
   document.getElementById('nav').style.display='flex';
-  document.getElementById('title').innerHTML='Od<span>o</span> <small style="font-weight:500;color:var(--muted);font-size:13px">· '+esc(S.settings.carName)+(carList().length>1?' ▾':'')+'</small>';
+  document.getElementById('title').innerHTML='Od<span>o</span><span class="profbtn" title="Switch or add profiles">🚗 '+esc(S.settings.carName)+' <span class="chev">▾</span></span>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
   const fab=document.getElementById('fab');
   fab.style.display = ['settings'].includes(VIEW)?'none':'block';
@@ -532,6 +541,8 @@ function vSettings(){
   <h2>Profiles</h2>
   <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',(c.id===S.id?'<span class="pill ok">Active</span>':'')+`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
   ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>
+  <h2>App</h2>
+  <div class="card">${isStandalone()?'<div class="row"><div><b>Installed</b><div class="small muted">Odo is running as an app</div></div><span class="pill ok">✓</span></div>':'<div class="row"><div><b>Install Odo</b><div class="small muted">Home screen icon, full screen, works offline</div></div><button class="btn primary" style="width:auto" onclick="installApp()">Install</button></div>'}</div>
   <h2>Danger zone</h2>
   <div class="btns"><button class="btn danger" onclick="deleteCar()">Delete this profile</button><button class="btn danger" onclick="resetAll()">Delete everything</button></div>
   <div class="small muted" style="text-align:center;margin-top:20px">Odo · works offline · no account, no tracking</div>`;
@@ -823,6 +834,19 @@ function deleteProfile(id){
   closeSheet(); VIEW='home'; render(); toast('Profile deleted');
   if(!S) welcomePopup();
 }
+let DEFER=null;
+function isStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function updateInstallBtn(){const b=document.getElementById('installBtn');if(b)b.classList.toggle('show',!isStandalone())}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DEFER=e;updateInstallBtn()});
+window.addEventListener('appinstalled',()=>{DEFER=null;updateInstallBtn();toast('Odo installed')});
+async function installApp(){
+  if(DEFER){DEFER.prompt();const r=await DEFER.userChoice;DEFER=null;if(r.outcome==='accepted')toast('Installing…');return}
+  const ios=isIOS(), safari=ios&&!/crios|fxios|edgios/i.test(navigator.userAgent);
+  openPopup(`${LOGO_SVG.replace('WID','110')}<h3 style="margin:12px 0 4px">Install Odo</h3><p class="muted small" style="margin:0 0 10px">Adds an icon to your home screen. Opens full screen and works offline.</p>
+  <ol class="steps">${ios?(safari?'<li>Tap the Share button <b>⬆︎</b> in Safari (bottom bar, or ••• first)</li><li>Scroll and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li>':'<li>Open <b>odo1.netlify.app</b> in <b>Safari</b> — iPhone installs apps only from Safari</li><li>Tap Share <b>⬆︎</b> → <b>Add to Home Screen</b></li>'):'<li>Open the browser menu <b>⋮</b></li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Confirm</li>'}</ol>
+  <button class="btn primary" onclick="closeSheet()">Got it</button>`);
+}
 function welcomePopup(){
   openPopup(`${LOGO_SVG.replace('WID','120')}<h3 style="margin:14px 0 6px">Welcome to Odo</h3>
   <p class="muted small" style="margin:0 0 18px">Create a profile for your car to start logging charging, costs, service and tyres.</p>
@@ -842,6 +866,7 @@ function icsFor(id){
 /* ============ START ============ */
 load();
 render();
+updateInstallBtn();
 if(!S) welcomePopup();
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
