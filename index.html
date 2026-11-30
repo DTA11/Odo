@@ -164,7 +164,58 @@ const CARS = [
   {id:'ms-plaid', name:'Model S Plaid', usable:95, wltp:600, dc:250, ac:11, tyre:''}]},
  {brand:'Tesla', model:'Model X', shape:'suv', group:'Model X (2021–)', items:[
   {id:'mx-lr', name:'Model X Dual Motor / Long Range', usable:95, wltp:576, dc:250, ac:11, tyre:''},
-  {id:'mx-plaid', name:'Model X Plaid', usable:95, wltp:543, dc:250, ac:11, tyre:''}]}
+  {id:'mx-plaid', name:'Model X Plaid', usable:95, wltp:543, dc:250, ac:11, tyre:''}]},
+ /* Other brands — approximate public figures, check your car's documents */
+ {brand:'Volkswagen', model:'ID.3', shape:'sedan', group:'ID.3', items:[
+  {id:'vw-id3-p', name:'ID.3 Pro (59 kWh)', usable:59, wltp:430, dc:165, ac:11, tyre:'215/55 R18'},
+  {id:'vw-id3-ps', name:'ID.3 Pro S (77 kWh)', usable:77, wltp:560, dc:185, ac:11, tyre:'215/50 R19'}]},
+ {brand:'Volkswagen', model:'ID.4', shape:'suv', group:'ID.4', items:[
+  {id:'vw-id4-p', name:'ID.4 Pro (77 kWh)', usable:77, wltp:550, dc:175, ac:11, tyre:'235/50 R20'},
+  {id:'vw-id4-gtx', name:'ID.4 GTX', usable:77, wltp:520, dc:175, ac:11, tyre:'255/45 R20'}]},
+ {brand:'Volkswagen', model:'ID.7', shape:'sedan', group:'ID.7', items:[
+  {id:'vw-id7-p', name:'ID.7 Pro (77 kWh)', usable:77, wltp:615, dc:175, ac:11, tyre:''},
+  {id:'vw-id7-ps', name:'ID.7 Pro S (86 kWh)', usable:86, wltp:700, dc:200, ac:11, tyre:''}]},
+ {brand:'Škoda', model:'Enyaq', shape:'suv', group:'Enyaq', items:[
+  {id:'sk-en60', name:'Enyaq 60', usable:59, wltp:430, dc:165, ac:11, tyre:''},
+  {id:'sk-en85', name:'Enyaq 85', usable:77, wltp:580, dc:175, ac:11, tyre:''}]},
+ {brand:'Škoda', model:'Elroq', shape:'suv', group:'Elroq', items:[
+  {id:'sk-el60', name:'Elroq 60', usable:59, wltp:400, dc:165, ac:11, tyre:''},
+  {id:'sk-el85', name:'Elroq 85', usable:77, wltp:580, dc:175, ac:11, tyre:''}]},
+ {brand:'Hyundai', model:'Ioniq 5', shape:'suv', group:'Ioniq 5', items:[
+  {id:'hy-i5-63', name:'Ioniq 5 (63 kWh)', usable:63, wltp:440, dc:220, ac:11, tyre:''},
+  {id:'hy-i5-84', name:'Ioniq 5 Long Range (84 kWh)', usable:84, wltp:570, dc:260, ac:11, tyre:''}]},
+ {brand:'Hyundai', model:'Kona', shape:'suv', group:'Kona Electric', items:[
+  {id:'hy-kona65', name:'Kona Electric (65 kWh)', usable:65, wltp:510, dc:100, ac:11, tyre:''}]},
+ {brand:'Kia', model:'EV3', shape:'suv', group:'EV3', items:[
+  {id:'kia-ev3-81', name:'EV3 Long Range (81 kWh)', usable:81, wltp:600, dc:128, ac:11, tyre:''}]},
+ {brand:'Kia', model:'EV6', shape:'suv', group:'EV6', items:[
+  {id:'kia-ev6-84', name:'EV6 Long Range (84 kWh)', usable:84, wltp:580, dc:260, ac:11, tyre:''}]},
+ {brand:'Kia', model:'Niro EV', shape:'suv', group:'Niro EV', items:[
+  {id:'kia-niro', name:'Niro EV (64.8 kWh)', usable:64.8, wltp:460, dc:80, ac:11, tyre:''}]},
+ {brand:'BYD', model:'Atto 3', shape:'suv', group:'Atto 3', items:[
+  {id:'byd-atto3', name:'Atto 3 (60 kWh)', usable:60, wltp:420, dc:88, ac:11, tyre:''}]},
+ {brand:'BYD', model:'Seal', shape:'sedan', group:'Seal', items:[
+  {id:'byd-seal', name:'Seal (82.5 kWh)', usable:82.5, wltp:570, dc:150, ac:11, tyre:''}]},
+ {brand:'BYD', model:'Dolphin', shape:'sedan', group:'Dolphin', items:[
+  {id:'byd-dol', name:'Dolphin (60 kWh)', usable:60, wltp:427, dc:88, ac:11, tyre:''}]},
+ {brand:'Renault', model:'Megane E-Tech', shape:'sedan', group:'Megane E-Tech', items:[
+  {id:'rn-meg60', name:'Megane E-Tech (60 kWh)', usable:60, wltp:450, dc:130, ac:22, tyre:''}]},
+ {brand:'Renault', model:'R5 E-Tech', shape:'sedan', group:'Renault 5 E-Tech', items:[
+  {id:'rn-r5-52', name:'R5 (52 kWh)', usable:52, wltp:410, dc:100, ac:11, tyre:''}]},
+ {brand:'Renault', model:'Scenic E-Tech', shape:'suv', group:'Scenic E-Tech', items:[
+  {id:'rn-sc87', name:'Scenic (87 kWh)', usable:87, wltp:610, dc:150, ac:22, tyre:''}]},
+ {brand:'BMW', model:'iX1', shape:'suv', group:'iX1', items:[
+  {id:'bmw-ix1', name:'iX1 (64.7 kWh)', usable:64.7, wltp:440, dc:130, ac:11, tyre:''}]},
+ {brand:'BMW', model:'i4', shape:'sedan', group:'i4', items:[
+  {id:'bmw-i4', name:'i4 eDrive40', usable:81, wltp:590, dc:205, ac:11, tyre:''}]},
+ {brand:'Mercedes', model:'EQA', shape:'suv', group:'EQA', items:[
+  {id:'mb-eqa', name:'EQA 250+', usable:70.5, wltp:530, dc:100, ac:11, tyre:''}]},
+ {brand:'Polestar', model:'Polestar 2', shape:'sedan', group:'Polestar 2', items:[
+  {id:'ps2-lr', name:'Polestar 2 Long Range', usable:79, wltp:650, dc:205, ac:11, tyre:''}]},
+ {brand:'Volvo', model:'EX30', shape:'suv', group:'EX30', items:[
+  {id:'vo-ex30', name:'EX30 Extended Range', usable:64, wltp:470, dc:153, ac:11, tyre:''}]},
+ {brand:'MG', model:'MG4', shape:'sedan', group:'MG4', items:[
+  {id:'mg4-64', name:'MG4 (64 kWh)', usable:61.7, wltp:450, dc:135, ac:11, tyre:''}]}
 ];
 function carById(id){for(const g of CARS)for(const c of g.items)if(c.id===id)return {...c,group:g.group,brand:g.brand};return null}
 function carOptions(sel){return `<option value="">— choose your car —</option>`+CARS.map(g=>`<optgroup label="${g.brand} ${g.group}">${g.items.map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${c.name}</option>`).join('')}</optgroup>`).join('')+`<option value="custom" ${sel==='custom'?'selected':''}>Other / enter my own figures</option>`}
@@ -697,7 +748,7 @@ function vSettings(){
     <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="s_us" value="${s.usable||''}"></div>
     <div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="s_wl" value="${s.wltp||''}"></div></div>
     <label>Tyre size</label><input id="s_ts" value="${esc(s.tyreSize)}" placeholder="e.g. 235/45 R18">
-    <div class="hint">Model figures are approximate public data — Tesla changes batteries between batches. Check your car's documents and adjust.</div>
+    <div class="hint">Model figures are approximate public data and change between model years. Check your car's documents and adjust.</div>
     <div class="two"><div><label>Delivery / purchase date</label><input type="date" id="s_pd" value="${s.purchaseDate}"></div>
     <div><label>Odometer when tracking started</label><input type="number" inputmode="numeric" id="s_so" value="${s.startOdo}"></div></div>
   </div>
