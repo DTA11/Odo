@@ -82,6 +82,14 @@ textarea{min-height:64px;resize:vertical}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:45px;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 body.lock{overflow:hidden}
+.overlay.center{align-items:center;padding:20px}
+.overlay.center .sheet{max-width:360px;border-radius:22px;border:1px solid var(--line);padding:22px 20px;text-align:center;animation:pop .2s ease}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.welcome{text-align:center;padding:48px 8px 20px}
+.welcome .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:26px 0 22px;text-align:left}
+.welcome .feat div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:13px;color:var(--muted)}
+.welcome .feat b{display:block;color:var(--text);font-size:14px;margin-bottom:2px}
+.trash{background:none;border:0;color:var(--bad);font-size:18px;padding:8px;cursor:pointer;flex:none}
 
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));background:#2b2d33;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
@@ -111,6 +119,7 @@ td:last-child{text-align:right;font-weight:600}
 
 <script>
 
+const LOGO_SVG=`<svg viewBox="40 176 432 160" width="WID" aria-label="Odo" role="img"><circle cx="126" cy="256" r="62" fill="none" stroke="#f2f2f3" stroke-width="22"/><g stroke="#f2f2f3" stroke-width="5" stroke-linecap="round" opacity=".55"><line x1="94" y1="268" x2="100" y2="266"/><line x1="102" y1="228" x2="107" y2="233"/><line x1="126" y1="218" x2="126" y2="225"/><line x1="150" y1="228" x2="145" y2="233"/><line x1="158" y1="268" x2="152" y2="266"/></g><line x1="126" y1="256" x2="149" y2="234" stroke="#e82127" stroke-width="10" stroke-linecap="round"/><circle cx="126" cy="256" r="9" fill="#e82127"/><path d="M224 194 h12 a50 62 0 0 1 0 124 h-12 Z" fill="none" stroke="#f2f2f3" stroke-width="22" stroke-linejoin="round"/><circle cx="386" cy="256" r="62" fill="none" stroke="#f2f2f3" stroke-width="22"/><polygon points="397,214 367,263 384,263 375,299 405,249 388,249" fill="#e82127"/></svg>`;
 /* ============ CAR DATABASE ============ */
 // Approximate public figures (Tesla EU sites, ev-database.org). usable = usable battery kWh, wltp = official km, dc = max DC kW.
 const CARS = [
@@ -347,7 +356,10 @@ function go(v){VIEW=v;render();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 
 function render(){
-  if(!S){ document.getElementById('view').innerHTML=`<div class="empty" style="padding-top:60px"><div style="font-size:40px;font-weight:700">Od<span style="color:var(--accent)">o</span></div><p>Track charging, costs, service and tyres — for one car or several.</p><button class="btn primary" onclick="carWizard()">Create profile</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
+  if(!S){ document.getElementById('title').innerHTML='Od<span>o</span>'; document.getElementById('view').innerHTML=`<div class="welcome">${LOGO_SVG.replace('WID','190')}<p class="muted" style="margin:16px 0 0">Your EV logbook — offline, private, no account.</p>
+  <div class="feat"><div><b>⚡ Charging</b>kWh, cost, consumption</div><div><b>€ Costs</b>by month and year</div><div><b>🔧 Service</b>plan and reminders</div><div><b>◎ Tyres</b>sets, swaps, tread</div></div>
+  <button class="btn primary" onclick="carWizard()">Create profile</button>
+  <button class="btn" style="margin-top:10px" onclick="document.getElementById('importFile').click()">Restore a backup</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
   document.getElementById('nav').style.display='flex';
   document.getElementById('title').innerHTML='Od<span>o</span> <small style="font-weight:500;color:var(--muted);font-size:13px">· '+esc(S.settings.carName)+(carList().length>1?' ▾':'')+'</small>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
@@ -517,8 +529,8 @@ function vSettings(){
     <div class="btns"><button class="btn" onclick="exportJSON()">⬇ Backup</button><button class="btn" onclick="document.getElementById('importFile').click()">⬆ Restore</button></div>
     <div class="btns" style="margin-top:10px"><button class="btn" onclick="exportCSV()">Export CSV (Excel)</button></div>
   </div>
-  <h2>Your cars</h2>
-  <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',c.id===S.id?'<span class="pill ok">Active</span>':'',`switchCar('${c.id}')`)).join('')}
+  <h2>Profiles</h2>
+  <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',(c.id===S.id?'<span class="pill ok">Active</span>':'')+`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
   ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>
   <h2>Danger zone</h2>
   <div class="btns"><button class="btn danger" onclick="deleteCar()">Delete this profile</button><button class="btn danger" onclick="resetAll()">Delete everything</button></div>
@@ -556,8 +568,8 @@ function pickCar(){
 /* ============ CAR PROFILES ============ */
 function carSwitcher(){
   if(!S) return carWizard();
-  openSheet(`<h3>Your cars</h3><div class="list">
-  ${carList().map(c=>itemHTML(c.id===S.id?'✓':'🚗',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,'',`switchCar('${c.id}')`)).join('')}
+  openSheet(`<h3>Profiles</h3><div class="list">
+  ${carList().map(c=>itemHTML(c.id===S.id?'✓':'🚗',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,`<button class="trash" aria-label="Delete profile" onclick="event.stopPropagation();deleteProfile('${c.id}')">🗑</button>`,`switchCar('${c.id}')`)).join('')}
   ${itemHTML('+','Create profile','Add another car','›','carWizard()')}</div>`);
 }
 function switchCar(id){save();activate(id);save();closeSheet();VIEW='home';render();toast(S.settings.carName)}
@@ -577,7 +589,7 @@ function carWizard(){
   <h2>4 · Important dates (optional)</h2>
   <div class="two"><div><label>Insurance renews</label><input type="date" id="w_ins"></div><div><label>Vignette expires</label><input type="date" id="w_vig"></div></div>
   <div class="two"><div><label>Registration due</label><input type="date" id="w_reg"></div><div><label>Warranty ends</label><input type="date" id="w_war"></div></div>
-  <div class="btns">${first?'':'<button type="button" class="btn" onclick="closeSheet()">Cancel</button>'}<button class="btn primary">Create profile</button></div></form>`);
+  <div class="btns"><button type="button" class="btn" onclick="${first?'welcomePopup()':'closeSheet()'}">Cancel</button><button class="btn primary">Create profile</button></div></form>`);
 }
 function wizModel(id){
   const c=carById(id); if(!c) return;
@@ -601,7 +613,8 @@ function createCar(){
 }
 
 /* ============ FORMS ============ */
-function openSheet(html){const sh=document.getElementById('sheet');sh.innerHTML=html;sh.scrollTop=0;document.getElementById('ov').classList.add('open');document.body.classList.add('lock')}
+function openPopup(html){openSheet(html);document.getElementById('ov').classList.add('center')}
+function openSheet(html){document.getElementById('ov').classList.remove('center');const sh=document.getElementById('sheet');sh.innerHTML=html;sh.scrollTop=0;document.getElementById('ov').classList.add('open');document.body.classList.add('lock')}
 function closeSheet(){document.getElementById('ov').classList.remove('open');document.body.classList.remove('lock')}
 function v(id){const e=document.getElementById(id);return e?e.value.trim():''}
 function footer(id,delFn){return `<div class="btns">${id?`<button class="btn danger" onclick="${delFn}('${id}')">Delete</button>`:`<button class="btn" onclick="closeSheet()">Cancel</button>`}<button class="btn primary" type="submit">Save</button></div>`}
@@ -791,15 +804,32 @@ document.getElementById('importFile').onchange=e=>{
   const rd=new FileReader(); rd.onload=()=>{
     try{const d=JSON.parse(rd.result);
       if(d.v===2&&d.cars){ if(!confirm('Replace all cars on this device with this backup?')) return;
-        ROOT=d; activate(d.active); save(); render(); toast('Backup restored'); }
-      else if(d.settings&&Array.isArray(d.charges)){ const c=normalize(d); c.id=uid(); ROOT.cars[c.id]=c; activate(c.id); save(); render(); toast('Old backup added as a car'); }
+        ROOT=d; activate(d.active); save(); closeSheet(); VIEW='home'; render(); toast('Backup restored'); }
+      else if(d.settings&&Array.isArray(d.charges)){ const c=normalize(d); c.id=uid(); ROOT.cars[c.id]=c; activate(c.id); save(); closeSheet(); VIEW='home'; render(); toast('Old backup added as a profile'); }
       else throw 0;}
     catch(err){toast('That file is not a valid backup')}
     e.target.value='';
   }; rd.readAsText(f);
 };
-function resetAll(){if(confirm('Delete ALL cars and data on this device? Export a backup first if unsure.')&&confirm('Really delete everything?')){ROOT={v:2,active:null,global:ROOT.global,cars:{}};S=null;localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT));go('home');toast('All data deleted')}}
-function deleteCar(){if(!confirm('Delete '+S.settings.carName+' and all its records?'))return;delete ROOT.cars[S.id];activate(null);if(S)save();else localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT));go('home');toast('Car deleted')}
+function resetAll(){if(confirm('Delete ALL profiles and data on this device? Export a backup first if unsure.')&&confirm('Really delete everything?')){ROOT={v:2,active:null,global:ROOT.global,cars:{}};S=null;localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT));go('home');toast('All data deleted');welcomePopup()}}
+function deleteCar(){deleteProfile(S.id)}
+function deleteProfile(id){
+  if(S) save();
+  const c=ROOT.cars[id]; if(!c) return;
+  if(!confirm('Delete profile "'+c.settings.carName+'" and all its records? This cannot be undone.')) return;
+  const wasActive=S&&S.id===id; delete ROOT.cars[id];
+  if(wasActive) activate(null);
+  if(S) save(); else { ROOT.active=null; try{localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT))}catch(e){} }
+  closeSheet(); VIEW='home'; render(); toast('Profile deleted');
+  if(!S) welcomePopup();
+}
+function welcomePopup(){
+  openPopup(`${LOGO_SVG.replace('WID','120')}<h3 style="margin:14px 0 6px">Welcome to Odo</h3>
+  <p class="muted small" style="margin:0 0 18px">Create a profile for your car to start logging charging, costs, service and tyres.</p>
+  <button class="btn primary" onclick="carWizard()">Create new profile</button>
+  <button class="btn" style="margin-top:10px" onclick="closeSheet();document.getElementById('importFile').click()">Restore a backup</button>
+  <button class="btn" style="margin-top:10px;background:none;border:0;color:var(--muted)" onclick="closeSheet()">Not now</button>`);
+}
 function icsFor(id){
   const r=S.reminders.find(x=>x.id===id); const d=reminderNext(r);
   const ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
@@ -812,7 +842,7 @@ function icsFor(id){
 /* ============ START ============ */
 load();
 render();
-if(!S) carWizard();
+if(!S) welcomePopup();
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
