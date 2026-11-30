@@ -341,12 +341,24 @@ function expandCost(e){
 }
 function allCosts(){
   const out=[];
-  S.charges.forEach(c=>out.push({date:c.date,cat:'charging',amount:chargeCost(c)}));
-  S.expenses.forEach(e=>expandCost(e).forEach(d=>out.push({date:d,cat:e.cat,amount:+e.amount||0})));
-  S.services.forEach(s=>out.push({date:s.date,cat:'service',amount:+s.cost||0}));
-  S.tyreSets.forEach(t=>t.price&&out.push({date:t.bought||t.date,cat:'tyres',amount:+t.price||0}));
-  S.tyreSwaps.forEach(t=>t.cost&&out.push({date:t.date,cat:'tyres',amount:+t.cost||0}));
+  S.charges.forEach(c=>out.push({date:c.date,cat:'charging',amount:chargeCost(c),ic:chargeLabel(c)[0],t:chargeLabel(c)[1]+(c.kwh?' · '+num(c.kwh,1)+' kWh':''),open:`chargeForm('${c.id}')`}));
+  S.expenses.forEach(e=>expandCost(e).forEach(d=>out.push({date:d,cat:e.cat,amount:+e.amount||0,ic:catLabel(e.cat)[0],t:e.title||catLabel(e.cat)[1],open:`costForm('${e.id}')`})));
+  S.services.forEach(x=>out.push({date:x.date,cat:'service',amount:+x.cost||0,ic:'🔧',t:x.title,open:`serviceForm('${x.id}')`}));
+  S.tyreSets.forEach(t=>t.price&&out.push({date:t.bought||t.date,cat:'tyres',amount:+t.price||0,ic:'◎',t:'Tyre set: '+t.name,open:`tyreSetForm('${t.id}')`}));
+  S.tyreSwaps.forEach(t=>t.cost&&out.push({date:t.date,cat:'tyres',amount:+t.cost||0,ic:'🔁',t:'Tyre change',open:`swapForm('${t.id}')`}));
   return out.filter(x=>x.date);
+}
+function monthSheet(ym){
+  ym=ym||today().slice(0,7);
+  const list=allCosts().filter(c=>c.date.startsWith(ym)&&c.amount).sort((a,b)=>b.date.localeCompare(a.date));
+  const total=list.reduce((a,c)=>a+c.amount,0);
+  const cats={}; list.forEach(c=>cats[c.cat]=(cats[c.cat]||0)+c.amount);
+  const title=new Date(+ym.slice(0,4),+ym.slice(5,7)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  openSheet(`<h3>${esc(title)}</h3>
+  <div class="card stat"><div class="v">${money(total)}</div><div class="l">${list.length} payment${list.length===1?'':'s'} this month</div></div>
+  ${Object.keys(cats).length>1?`<div class="small muted" style="margin:0 4px 8px">${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>catLabel(k)[0]+' '+esc(catLabel(k)[1])+' '+money(v)).join(' · ')}</div>`:''}
+  <div class="card list">${list.length?list.map(c=>itemHTML(c.ic,esc(c.t),fmtD(c.date),money(c.amount),`closeSheet();${c.open}`)).join(''):'<div class="empty">Nothing paid this month.</div>'}</div>
+  <div class="btns"><button type="button" class="btn" onclick="closeSheet()">Close</button></div>`);
 }
 function catLabel(c){
   if(c==='charging')return ['⚡','Charging'];
@@ -701,7 +713,7 @@ function vHome(){
   </div>
   <button class="btn" style="margin-bottom:10px" onclick="calcSheet()">🧮 Calculator</button>
   <div class="grid">
-    <div class="card stat"><div class="v">${money(st.month)}</div><div class="l">This month</div></div>
+    <div class="card stat" style="cursor:pointer" onclick="monthSheet()"><div class="v">${money(st.month)}</div><div class="l">This month ›</div></div>
     <div class="card stat"><div class="v">${money(st.yr)}</div><div class="l">This year</div></div>
     <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km</div></div>
     <div class="card stat"><div class="v">${st.energyPerKm!==null?money(st.energyPerKm):'–'}</div><div class="l">Charging per 100 km</div></div>
