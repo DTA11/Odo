@@ -88,7 +88,7 @@ td:last-child{text-align:right;font-weight:600}
 </head>
 <body>
 <header>
-  <h1 id="title">Od<span>o</span></h1>
+  <h1 id="title" onclick="carSwitcher()" style="cursor:pointer">Od<span>o</span></h1>
   <button class="iconbtn" onclick="go('settings')" aria-label="Settings">⚙︎</button>
 </header>
 <main id="view"></main>
@@ -166,18 +166,34 @@ function blank(){
     tyreSets:[], tyreSwaps:[], treads:[], reminders:[], odoLog:[]
   };
 }
-let S;
+/* Storage: ROOT holds every car profile; S is the active car (same shape as before). */
+const ROOT_KEY='odo.v2';
+const GLOBAL_KEYS=['currency','homePrice','superPrice','winterStart','winterEnd','minTread'];
+let ROOT, S;
+function normalize(c){const b=blank();for(const k in b){if(c[k]===undefined)c[k]=b[k]}c.settings={...b.settings,...c.settings};if(!c.id)c.id=uid();return c}
 function load(){
-  try{ const raw = localStorage.getItem(KEY); S = raw ? JSON.parse(raw) : blank(); }
-  catch(e){ S = blank(); }
-  const b = blank();
-  for(const k in b){ if(S[k]===undefined) S[k]=b[k]; }
-  S.settings = {...b.settings, ...S.settings};
+  try{ ROOT=JSON.parse(localStorage.getItem(ROOT_KEY)||'null') }catch(e){ ROOT=null }
+  if(!ROOT){
+    ROOT={v:2,active:null,global:{},cars:{}};
+    try{ const old=JSON.parse(localStorage.getItem(KEY)||'null'); // migrate single-car data
+      if(old&&old.settings){ const c=normalize(old); ROOT.cars[c.id]=c; ROOT.active=c.id; ROOT.global=pick(c.settings,GLOBAL_KEYS) } }catch(e){}
+  }
+  activate(ROOT.active);
+}
+function pick(o,keys){const r={};keys.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r}
+function activate(id){
+  const c=ROOT.cars[id]||Object.values(ROOT.cars)[0];
+  if(!c){ S=null; ROOT.active=null; return }
+  ROOT.active=c.id; S=normalize(c); S.settings={...S.settings,...ROOT.global};
 }
 function save(){
-  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  if(!S) return;
+  ROOT.global={...ROOT.global,...pick(S.settings,GLOBAL_KEYS)};
+  ROOT.cars[S.id]=S; ROOT.active=S.id;
+  try{ localStorage.setItem(ROOT_KEY, JSON.stringify(ROOT)); }
   catch(e){ toast('Could not save – storage full or blocked'); }
 }
+function carList(){return Object.values(ROOT.cars).sort((a,b)=>(a.created||'').localeCompare(b.created||''))}
 
 /* ============ HELPERS ============ */
 function today(){return ymd(new Date())}
@@ -292,7 +308,9 @@ function go(v){VIEW=v;render();window.scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 
 function render(){
-  document.getElementById('title').innerHTML='Od<span>o</span>'+(S.settings.model?' <small style="font-weight:500;color:var(--muted);font-size:13px">· '+esc(S.settings.carName)+'</small>':'');
+  if(!S){ document.getElementById('view').innerHTML=`<div class="empty" style="padding-top:60px"><div style="font-size:40px;font-weight:700">Od<span style="color:var(--accent)">o</span></div><p>Track charging, costs, service and tyres — for one car or several.</p><button class="btn primary" onclick="carWizard()">Add your first car</button></div>`; document.getElementById('fab').style.display='none'; document.getElementById('nav').style.display='none'; return }
+  document.getElementById('nav').style.display='flex';
+  document.getElementById('title').innerHTML='Od<span>o</span> <small style="font-weight:500;color:var(--muted);font-size:13px">· '+esc(S.settings.carName)+(carList().length>1?' ▾':'')+'</small>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
   const fab=document.getElementById('fab');
   fab.style.display = ['settings'].includes(VIEW)?'none':'block';
@@ -432,13 +450,13 @@ function vSettings(){
   <h2>Car</h2>
   <div class="card">
     <label>Model</label><select id="s_model" onchange="applyModel(this.value)">${carOptions(s.model)}</select>
-    <label>Name shown in the app</label><input id="s_car" value="${esc(s.carName)}">
+    <div class="two"><div><label>Name shown in the app</label><input id="s_car" value="${esc(s.carName)}"></div><div><label>Plate</label><input id="s_plate" value="${esc(s.plate)}" placeholder="LJ AB-123"></div></div>
     <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="s_us" value="${s.usable||''}"></div>
     <div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="s_wl" value="${s.wltp||''}"></div></div>
     <label>Tyre size</label><input id="s_ts" value="${esc(s.tyreSize)}" placeholder="e.g. 235/45 R18">
     <div class="hint">Model figures are approximate public data — Tesla changes batteries between batches. Check your car's documents and adjust.</div>
-    <div class="two"><div><label>Delivery date</label><input type="date" id="s_pd" value="${s.purchaseDate}"></div>
-    <div><label>Odometer at start (km)</label><input type="number" inputmode="numeric" id="s_so" value="${s.startOdo}"></div></div>
+    <div class="two"><div><label>Delivery / purchase date</label><input type="date" id="s_pd" value="${s.purchaseDate}"></div>
+    <div><label>Odometer when tracking started</label><input type="number" inputmode="numeric" id="s_so" value="${s.startOdo}"></div></div>
   </div>
   <h2>Prices</h2>
   <div class="card">
@@ -460,15 +478,18 @@ function vSettings(){
     <div class="btns"><button class="btn" onclick="exportJSON()">⬇ Backup</button><button class="btn" onclick="document.getElementById('importFile').click()">⬆ Restore</button></div>
     <div class="btns" style="margin-top:10px"><button class="btn" onclick="exportCSV()">Export CSV (Excel)</button></div>
   </div>
+  <h2>Your cars</h2>
+  <div class="card list">${carList().map(c=>itemHTML(c.id===S.id?'✓':'·',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+num(c.id===S.id?currentOdo():c.settings.startOdo)+' km',c.id===S.id?'<span class="pill ok">Active</span>':'',`switchCar('${c.id}')`)).join('')}
+  ${itemHTML('+','Add another car','Start a new profile','›','carWizard()')}</div>
   <h2>Danger zone</h2>
-  <button class="btn danger" onclick="resetAll()">Delete all data</button>
+  <div class="btns"><button class="btn danger" onclick="deleteCar()">Delete this car</button><button class="btn danger" onclick="resetAll()">Delete everything</button></div>
   <div class="small muted" style="text-align:center;margin-top:20px">Odo · works offline · no account, no tracking</div>`;
 }
 function saveSettings(){
   const g=id=>document.getElementById(id).value;
   const md=/^\d\d-\d\d$/;
   if(!md.test(g('s_ws'))||!md.test(g('s_we'))) return toast('Use MM-DD format, e.g. 11-15');
-  Object.assign(S.settings,{model:g('s_model'),usable:+g('s_us')||0,wltp:+g('s_wl')||0,tyreSize:g('s_ts'),carName:g('s_car')||'My car',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
+  Object.assign(S.settings,{plate:g('s_plate'),model:g('s_model'),usable:+g('s_us')||0,wltp:+g('s_wl')||0,tyreSize:g('s_ts'),carName:g('s_car')||'My car',purchaseDate:g('s_pd')||today(),startOdo:+g('s_so')||0,currency:g('s_cur')||'€',
     homePrice:+g('s_hp')||0,superPrice:+g('s_sp')||0,winterStart:g('s_ws'),winterEnd:g('s_we'),minTread:+g('s_mt')||3});
   save();toast('Settings saved');render();
 }
@@ -490,6 +511,54 @@ function pickCar(){
   const c=carById(id);
   Object.assign(S.settings,{model:id,carName:c.name.replace(/ \(.*\)/,'').replace(/ \/.*$/,''),usable:c.usable,wltp:c.wltp,tyreSize:c.tyre||S.settings.tyreSize});
   save();closeSheet();render();toast(c.name+' selected');
+}
+
+
+/* ============ CAR PROFILES ============ */
+function carSwitcher(){
+  if(!S) return carWizard();
+  openSheet(`<h3>Your cars</h3><div class="list">
+  ${carList().map(c=>itemHTML(c.id===S.id?'✓':'🚗',esc(c.settings.carName),(c.settings.plate?esc(c.settings.plate)+' · ':'')+(carById(c.settings.model)||{name:'Custom'}).name,'',`switchCar('${c.id}')`)).join('')}
+  ${itemHTML('+','Add a car','Set up a new profile','›','carWizard()')}</div>`);
+}
+function switchCar(id){save();activate(id);save();closeSheet();VIEW='home';render();toast(S.settings.carName)}
+function carWizard(){
+  const first=!S;
+  openSheet(`<form onsubmit="event.preventDefault();createCar()"><h3>${first?'Set up your car':'Add a car'}</h3>
+  <h2>1 · Which car</h2>
+  <select id="w_model" onchange="wizModel(this.value)">${carOptions('')}</select>
+  <div class="two"><div><label>Usable battery (kWh)</label><input type="number" step="0.1" inputmode="decimal" id="w_us"></div><div><label>WLTP range (km)</label><input type="number" inputmode="numeric" id="w_wl"></div></div>
+  <div class="two"><div><label>Name / nickname</label><input id="w_name" placeholder="e.g. Our Tesla" required></div><div><label>Plate</label><input id="w_plate" placeholder="optional"></div></div>
+  <h2>2 · Where it stands today</h2>
+  <div class="two"><div><label>Odometer now (km)</label><input type="number" inputmode="numeric" id="w_odo" required></div><div><label>Delivery / purchase date</label><input type="date" id="w_pd" value="${today()}"></div></div>
+  <div class="hint">Service timers count from the delivery date. Log past services later to reset them.</div>
+  <h2>3 · Tyres on the car now</h2>
+  <div class="two"><div><label>Type</label><select id="w_tseason"><option value="">skip</option><option value="winter">❄️ Winter</option><option value="summer">☀️ Summer</option><option value="all">🌦️ All-season</option></select></div><div><label>Size</label><input id="w_tsize"></div></div>
+  <label><input type="checkbox" id="w_both" style="width:auto"> I also have a second set (summer/winter) in storage</label>
+  <h2>4 · Important dates (optional)</h2>
+  <div class="two"><div><label>Insurance renews</label><input type="date" id="w_ins"></div><div><label>Vignette expires</label><input type="date" id="w_vig"></div></div>
+  <div class="two"><div><label>Registration due</label><input type="date" id="w_reg"></div><div><label>Warranty ends</label><input type="date" id="w_war"></div></div>
+  <div class="btns">${first?'':'<button type="button" class="btn" onclick="closeSheet()">Cancel</button>'}<button class="btn primary">Create car</button></div></form>`);
+}
+function wizModel(id){
+  const c=carById(id); if(!c) return;
+  const set=(i,val)=>{const e=document.getElementById(i);if(e&&val!==undefined)e.value=val};
+  set('w_us',c.usable);set('w_wl',c.wltp);set('w_tsize',c.tyre);
+  const n=document.getElementById('w_name'); if(!n.value||n.dataset.auto){n.value=c.name.replace(/ \(.*\)/,'').replace(/ \/.*$/,'');n.dataset.auto='1'}
+}
+function createCar(){
+  if(S) save();
+  const c=normalize(blank()); c.created=new Date().toISOString();
+  const odo=+v('w_odo')||0, pd=v('w_pd')||today();
+  Object.assign(c.settings,ROOT.global,{model:v('w_model'),carName:v('w_name')||'My car',plate:v('w_plate'),usable:+v('w_us')||0,wltp:+v('w_wl')||0,
+    tyreSize:v('w_tsize'),startOdo:odo,purchaseDate:pd});
+  const ts=v('w_tseason');
+  if(ts){ const lab={winter:'Winter tyres',summer:'Summer tyres',all:'All-season tyres'};
+    const set={id:uid(),name:lab[ts],season:ts,size:v('w_tsize'),bought:'',price:0}; c.tyreSets.push(set);
+    c.tyreSwaps.push({id:uid(),setId:set.id,date:today(),odo,cost:0,where:''});
+    if(document.getElementById('w_both').checked&&ts!=='all'){const o=ts==='winter'?'summer':'winter';c.tyreSets.push({id:uid(),name:lab[o],season:o,size:v('w_tsize'),bought:'',price:0})} }
+  [['w_ins','Insurance renewal','yearly'],['w_vig','Vignette expires','yearly'],['w_reg','Registration','yearly'],['w_war','Warranty ends','none']].forEach(([i,t,r])=>{const d=v(i);if(d)c.reminders.push({id:uid(),title:t,date:d,repeat:r,note:''})});
+  ROOT.cars[c.id]=c; activate(c.id); save(); closeSheet(); VIEW='home'; render(); toast(c.settings.carName+' added');
 }
 
 /* ============ FORMS ============ */
@@ -667,7 +736,7 @@ function saveOdo(){
 
 /* ============ EXPORT / IMPORT ============ */
 function download(name,data,type){const b=new Blob([data],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function exportJSON(){download('odo-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json');toast('Backup downloaded')}
+function exportJSON(){save();download('odo-backup-'+today()+'.json',JSON.stringify(ROOT,null,1),'application/json');toast('Backup of all cars downloaded')}
 function exportCSV(){
   const rows=[['type','date','category','description','odometer_km','kwh','amount']];
   S.charges.forEach(c=>rows.push(['charging',c.date,c.type,c.place||'',c.odo||'',c.kwh||'',c.cost||0]));
@@ -681,14 +750,17 @@ function exportCSV(){
 document.getElementById('importFile').onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
   const rd=new FileReader(); rd.onload=()=>{
-    try{const d=JSON.parse(rd.result); if(!d.settings||!Array.isArray(d.charges)) throw 0;
-      if(!confirm('Replace all current data with this backup?')) return;
-      S=d; save(); load(); render(); toast('Backup restored');}
+    try{const d=JSON.parse(rd.result);
+      if(d.v===2&&d.cars){ if(!confirm('Replace all cars on this device with this backup?')) return;
+        ROOT=d; activate(d.active); save(); render(); toast('Backup restored'); }
+      else if(d.settings&&Array.isArray(d.charges)){ const c=normalize(d); c.id=uid(); ROOT.cars[c.id]=c; activate(c.id); save(); render(); toast('Old backup added as a car'); }
+      else throw 0;}
     catch(err){toast('That file is not a valid backup')}
     e.target.value='';
   }; rd.readAsText(f);
 };
-function resetAll(){if(confirm('Delete ALL data on this device? Export a backup first if unsure.')&&confirm('Really delete everything?')){S=blank();save();go('home');toast('All data deleted')}}
+function resetAll(){if(confirm('Delete ALL cars and data on this device? Export a backup first if unsure.')&&confirm('Really delete everything?')){ROOT={v:2,active:null,global:ROOT.global,cars:{}};S=null;localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT));go('home');toast('All data deleted')}}
+function deleteCar(){if(!confirm('Delete '+S.settings.carName+' and all its records?'))return;delete ROOT.cars[S.id];activate(null);if(S)save();else localStorage.setItem(ROOT_KEY,JSON.stringify(ROOT));go('home');toast('Car deleted')}
 function icsFor(id){
   const r=S.reminders.find(x=>x.id===id); const d=reminderNext(r);
   const ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
@@ -701,6 +773,7 @@ function icsFor(id){
 /* ============ START ============ */
 load();
 render();
+if(!S) carWizard();
 if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
