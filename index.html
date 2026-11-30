@@ -269,7 +269,7 @@ const DEFAULT_TASKS = [
 const COST_CATS = {
   insurance:['🛡️','Insurance'], registration:['📋','Registration / inspection'], vignette:['🛣️','Vignette'],
   tolls:['🚧','Tolls'], parking:['🅿️','Parking'], wash:['🫧','Wash / detailing'], accessories:['🧩','Accessories'],
-  loan:['🏦','Loan payment'], repair:['🛠️','Repair'], fine:['⚠️','Fine'], other:['•','Other']
+  loan:['🏦','Loan payment'], leasing:['📄','Leasing'], interest:['💳','Interest / bank fees'], tax:['🧾','Tax'], subscription:['📶','Subscriptions'], homecharger:['🔌','Home charger'], repair:['🛠️','Repair'], fine:['⚠️','Fine'], other:['•','Other']
 };
 const CHARGE_TYPES = {home:['🏠','Home'], supercharger:['⚡','Supercharger / fast'], public:['🔌','Public'], work:['🏢','Work / free']};
 
@@ -331,10 +331,18 @@ function currentOdo(){
   return m;
 }
 function chargeCost(c){ return +c.cost||0 }
+const REPEATS={'':'Once',1:'Every month',3:'Every 3 months',6:'Every 6 months',12:'Every year'};
+// recurring costs (leasing, loan, insurance…) are stored once and expanded up to today / end date
+function expandCost(e){
+  const n=+e.rep; if(!n||!e.date) return [e.date];
+  const end=e.until&&e.until<today()?e.until:today(); const out=[]; const [y,m,d]=e.date.split('-').map(Number);
+  for(let i=0;i<600;i++){const dt=new Date(y,m-1+i*n,1);dt.setDate(Math.min(d,new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate()));const s=ymd(dt);if(s>end)break;out.push(s)}
+  return out;
+}
 function allCosts(){
   const out=[];
   S.charges.forEach(c=>out.push({date:c.date,cat:'charging',amount:chargeCost(c)}));
-  S.expenses.forEach(e=>out.push({date:e.date,cat:e.cat,amount:+e.amount||0}));
+  S.expenses.forEach(e=>expandCost(e).forEach(d=>out.push({date:d,cat:e.cat,amount:+e.amount||0})));
   S.services.forEach(s=>out.push({date:s.date,cat:'service',amount:+s.cost||0}));
   S.tyreSets.forEach(t=>t.price&&out.push({date:t.bought||t.date,cat:'tyres',amount:+t.price||0}));
   S.tyreSwaps.forEach(t=>t.cost&&out.push({date:t.date,cat:'tyres',amount:+t.cost||0}));
@@ -636,7 +644,7 @@ function vHome(){
   const st=stats(); const up=upcoming().slice(0,5);
   const recent=[
     ...S.charges.map(c=>({date:c.date,odo:c.odo,h:itemHTML(chargeLabel(c)[0],esc(chargeLabel(c)[1])+(c.kwh?' · '+num(c.kwh,1)+' kWh':''),fmtD(c.date)+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)})),
-    ...S.expenses.map(e=>({date:e.date,odo:e.odo,h:itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date),money(e.amount),`costForm('${e.id}')`)})),
+    ...S.expenses.map(e=>({date:e.date,odo:e.odo,h:itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date)+(e.rep?' · '+REPEATS[e.rep].toLowerCase()+' · '+expandCost(e).length+' paid':''),money(e.amount)+(e.rep?'<div class="small muted">'+money(e.amount*expandCost(e).length)+' total</div>':''),`costForm('${e.id}')`)})),
     ...S.services.map(s=>({date:s.date,odo:s.odo,h:itemHTML('🔧',esc(s.title),fmtD(s.date),money(s.cost),`serviceForm('${s.id}')`)}))
   ].sort(byDateDesc).slice(0,5);
   const w=wltpWhkm(); const real=st.eff&&S.settings.usable? S.settings.usable/(st.eff/1.1)*100 : null;
@@ -889,13 +897,16 @@ function costForm(id){
   <label>Description</label><input id="f_title" value="${esc(e.title)}" placeholder="optional">
   <div class="two"><div><label>Date</label><input type="date" id="f_date" value="${e.date}" required></div>
   <div><label>Amount (${esc(S.settings.currency)})</label><input type="number" step="0.01" inputmode="decimal" id="f_amt" value="${e.amount??''}" required></div></div>
+  <div class="two"><div><label>Repeats</label><select id="f_rep">${Object.entries(REPEATS).map(([k,l])=>`<option value="${k}" ${String(e.rep||'')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div><label>Until (optional)</label><input type="date" id="f_until" value="${e.until||''}"></div></div>
+  <div class="hint">For leasing, loan or insurance instalments: enter the first payment date, choose how often, and set the last payment date. Odo adds each payment to Costs automatically.</div>
   ${odoField(e.odo)}
   ${!id?`<label><input type="checkbox" id="f_rem" style="width:auto"> Also remind me when this renews (1 year later)</label>`:''}
   <label>Note</label><textarea id="f_note">${esc(e.note)}</textarea>
   ${footer(id,"delFrom.bind(null,'expenses')")}</form>`);
 }
 function saveCost(id){
-  const o={id:id||uid(),cat:v('f_cat'),title:v('f_title'),date:v('f_date'),amount:+v('f_amt')||0,odo:+v('f_odo')||null,note:v('f_note')};
+  const o={id:id||uid(),cat:v('f_cat'),title:v('f_title'),date:v('f_date'),rep:+v('f_rep')||0,until:v('f_until'),amount:+v('f_amt')||0,odo:+v('f_odo')||null,note:v('f_note')};
   const rem=document.getElementById('f_rem');
   if(rem&&rem.checked){const d=addMonths(o.date,12);S.reminders.push({id:uid(),title:(o.title||COST_CATS[o.cat][1])+' renewal',date:ymd(d),repeat:'yearly',note:''})}
   upsert(S.expenses,o);
