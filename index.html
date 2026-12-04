@@ -510,12 +510,22 @@ function netChanged(){
   const n=netById(v('f_net')); setSpeed(n.speed);
   const p=netPrice(n.id), ppk=document.getElementById('f_ppk'); ppk.value=p===null?'':p; priceHint(); calcCharge();
 }
+/* Charging loss learned from charges where the real kWh was entered (not estimated) */
+function lossFactor(speed){
+  const u=+S.settings.usable, def=speed==='dc'?1.03:1.1;
+  if(!u) return {f:def,n:0};
+  const r=S.charges.filter(c=>!c.est&&chargeSpeed(c)===speed&&+c.kwh>0&&c.soc1!=null&&c.soc2!=null&&+c.soc2>+c.soc1)
+    .sort(byDateDesc).map(c=>+c.kwh/((c.soc2-c.soc1)/100*u)).filter(x=>x>=1&&x<=1.8&&Math.abs(x-def)>0.02).slice(0,10);
+  if(r.length<2) return {f:def,n:r.length};
+  r.sort((a,b)=>a-b); const m=r.length>>1;
+  return {f:r.length%2?r[m]:(r[m-1]+r[m])/2,n:r.length};
+}
 function socToKwh(){
   const u=+S.settings.usable, a=+v('f_s1'), b=+v('f_s2'), k=document.getElementById('f_kwh');
   if(!u||v('f_s1')===''||v('f_s2')===''||b<=a) return;
-  if(!k.value||k.dataset.auto){ const loss=document.getElementById('f_speed').dataset.v==='dc'?1.03:1.1;
+  if(!k.value||k.dataset.auto){ const L=lossFactor(document.getElementById('f_speed').dataset.v), loss=L.f;
     k.value=((b-a)/100*u*loss).toFixed(1); k.dataset.auto='1'; calcCharge();
-    const h=document.getElementById('socHint'); if(h) h.textContent='Estimated '+k.value+' kWh incl. ~'+Math.round((loss-1)*100)+'% charging loss. Overwrite with the exact number if you have it.'; }
+    const h=document.getElementById('socHint'); if(h) h.textContent='Estimated '+k.value+' kWh incl. ~'+Math.round((loss-1)*100)+'% charging loss'+(L.n>=2?' (learned from your last '+L.n+' measured charges)':'')+'. Overwrite with the exact number if you have it.'; }
 }
 function calcCharge(){
   const k=+v('f_kwh'), p=v('f_ppk');
@@ -526,7 +536,9 @@ function saveCharge(id){
   // remember the price per network for next time
   if(ppk!==''&&net!=='home'){ S.settings.netPrices={...(S.settings.netPrices||{}),[net]:+ppk}; if(net==='tesla') S.settings.superPrice=+ppk }
   S.lastNet=net;
-  upsert(S.charges,{id:id||uid(),net,type:n.kind,speed:document.getElementById('f_speed').dataset.v,date:v('f_date'),odo:+v('f_odo')||null,kwh:+v('f_kwh')||0,ppk:ppk===''?null:+ppk,
+  const old=S.charges.find(x=>x.id===id), kEl=document.getElementById('f_kwh');
+  const est=kEl.dataset.auto==='1'||!!(old&&old.est&&+old.kwh===+v('f_kwh'));
+  upsert(S.charges,{id:id||uid(),est,net,type:n.kind,speed:document.getElementById('f_speed').dataset.v,date:v('f_date'),odo:+v('f_odo')||null,kwh:+v('f_kwh')||0,ppk:ppk===''?null:+ppk,
     cost:+v('f_cost')||0,soc1:v('f_s1')===''?null:+v('f_s1'),soc2:v('f_s2')===''?null:+v('f_s2'),place:v('f_place')});
 }
 

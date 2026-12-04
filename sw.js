@@ -1,6 +1,6 @@
 // Odo service worker — network-first, falls back to cache when offline.
 // Bump CACHE on every release.
-const CACHE = 'odo-v16';
+const CACHE = 'odo-v17';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
