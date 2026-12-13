@@ -18,7 +18,7 @@
   --r:16px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;overflow-x:hidden;max-width:100%;overscroll-behavior-x:none;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+html,body{margin:0;overflow-x:clip;max-width:100%;overscroll-behavior-x:none;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
 header{position:sticky;top:0;z-index:5;background:rgba(11,11,12,.92);backdrop-filter:blur(12px);
   padding:calc(var(--safe-t) + 12px) 18px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
 header h1{font-size:18px;margin:0;letter-spacing:.3px}
@@ -133,7 +133,7 @@ main .list .item .ic{display:none}
 .btn.primary{background:var(--accent)}
 nav button{min-height:44px;font-size:12px;justify-content:center}
 nav button.on{font-weight:700}
-.fab{left:16px;right:16px;margin:0 auto;max-width:688px;width:auto;height:52px;border-radius:16px;font-size:17px;font-weight:650;bottom:calc(66px + var(--safe-b));box-shadow:0 0 0 12px var(--bg)}
+.fab{right:18px;width:60px;height:60px;bottom:calc(72px + var(--safe-b));font-size:32px;font-weight:300;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 main{padding-bottom:calc(140px + var(--safe-b))}
 .toast{bottom:calc(136px + var(--safe-b))}
 .qc{display:block}
@@ -148,6 +148,21 @@ main{padding-bottom:calc(140px + var(--safe-b))}
 .qc .est span{color:#b4b6bd;font-size:14px;text-align:right}
 .line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line);margin-bottom:6px;cursor:pointer}
 .line b{font-size:24px;font-weight:650}
+.pillbtn{border:0;background:var(--accent);color:#fff;border-radius:99px;min-height:44px;padding:0 18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none}
+.sum .v{font-size:40px;font-weight:600;letter-spacing:-1px;line-height:1.1}
+.sum .two{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sum .two b{font-size:22px;font-weight:600;display:block}
+.chart{display:flex;align-items:flex-end;gap:2px;height:150px;border-bottom:1px solid var(--line)}
+.chart button{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border:0;background:none;padding:0;cursor:pointer;border-radius:6px 6px 0 0}
+.chart button.on{background:var(--card2)}
+.chart i{display:block;width:72%;max-width:20px}
+.chart i:first-child{border-radius:4px 4px 0 0}
+.xlab{display:flex;gap:2px;margin-top:5px;font-size:10px;color:var(--muted)}
+.xlab span{flex:1;min-width:0;display:flex;justify-content:center;white-space:nowrap}
+.pick{margin-top:12px;font-size:13px;min-height:19px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.log .item .s{white-space:normal}
 .link{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:10px 0 0;width:100%;cursor:pointer;text-decoration:underline}
 </style>
 </head>
@@ -621,10 +636,11 @@ async function fillTemps(){
 }
 
 /* ============ CHARGING STATISTICS ============ */
-let statPeriod='12m';
+let statPeriod='month', chartPick=null;
+function setPeriod(p){statPeriod=p;chartPick=null;render()}
 function periodRange(p){
   const t=new Date(); const y=t.getFullYear();
-  if(p==='12m'){const s=new Date(y,t.getMonth()-11,1);return [ymd(s),today(),'Last 12 months']}
+  if(p==='month') return [ymd(new Date(y,t.getMonth(),1)),today(),t.toLocaleDateString(undefined,{month:'long',year:'numeric'})];
   if(p==='year') return [y+'-01-01',today(),String(y)];
   if(p==='last') return [(y-1)+'-01-01',(y-1)+'-12-31',String(y-1)];
   const first=S.charges.map(c=>c.date).sort()[0]||today(); return [first,today(),'All time'];
@@ -651,50 +667,75 @@ function chargeStats(p){
     minPpk:priced.length?Math.min(...priced):null,maxPpk:priced.length?Math.max(...priced):null,
     per100:km?cost/km*100:null};
 }
-function monthChart(cs){
-  const ms=monthsBetween(cs.a,cs.b); const order=['home','supercharger','public','work'];
-  const max=Math.max(1,...ms.map(m=>{const d=cs.months[m];return d?order.reduce((s,k)=>s+d[k],0):0}));
-  const W=340,H=150,bw=Math.min(14,(W-40)/ms.length*.55),step=(W-40)/ms.length;
-  let bars='';
-  ms.forEach((m,i)=>{const d=cs.months[m];const x=8+i*step+step/2-bw/2;let y=H-22;
-    if(!d||!order.some(k=>d[k])){bars+=`<circle cx="${x+bw/2}" cy="${y-2}" r="2.5" fill="#3a3c42"/>`}
-    else order.forEach(k=>{if(!d[k])return;const h=Math.max(3,d[k]/max*(H-40));y-=h;bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${h-1.5}" rx="${bw/2>4?4:bw/2}" fill="${KINDS[k].col}"/>`});
-    if(ms.length<=12||i%Math.ceil(ms.length/12)===0) bars+=`<text x="${x+bw/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="#9a9ca3">${new Date(m+'-01').toLocaleString(undefined,{month:'narrow'})}</text>`});
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="kWh per month"><line x1="6" x2="${W-34}" y1="18" y2="18" stroke="#2a2c31"/><text x="${W-30}" y="22" font-size="11" fill="#9a9ca3">${num(max)}</text><text x="${W-30}" y="${H-24}" font-size="11" fill="#9a9ca3">0</text><text x="${W-30}" y="34" font-size="10" fill="#9a9ca3">kWh</text>${bars}</svg>`;
+const shortMonth=d=>d.toLocaleDateString(undefined,{month:'short'}).replace('.','');
+/* km between odometer readings: last one before the period (or first inside it) to the last one inside it */
+function periodDriven(a,b){
+  const r=[S.charges,S.expenses,S.services,S.tyreSwaps,S.odoLog].flat().filter(e=>+e.odo>0&&e.date&&e.date<=b);
+  if(+S.settings.startOdo>0&&S.settings.purchaseDate<=b) r.push({date:S.settings.purchaseDate,odo:S.settings.startOdo});
+  const before=r.filter(e=>e.date<a).map(e=>+e.odo), inside=r.filter(e=>e.date>=a).map(e=>+e.odo);
+  if(!inside.length) return null;
+  const from=before.length?Math.max(...before):Math.min(...inside), to=Math.max(...inside);
+  return to>from?{from,to,km:to-from}:null;
+}
+/* one column per day (this month) or per month (other periods) */
+function chartCols(cs){
+  if(statPeriod==='month'){
+    const y=+cs.a.slice(0,4), m=+cs.a.slice(5,7)-1, n=new Date(y,m+1,0).getDate();
+    return Array.from({length:n},(_,i)=>{const d=new Date(y,m,i+1);return {key:ymd(d),x:(i%7===0)?String(i+1):'',name:(i+1)+' '+shortMonth(d)}});
+  }
+  const ms=monthsBetween(cs.a,statPeriod==='year'?cs.a.slice(0,4)+'-12-31':cs.b), step=Math.ceil(ms.length/12);
+  return ms.map((k,i)=>{const d=parseD(k+'-01');return {key:k,x:i%step===0?shortMonth(d):'',name:shortMonth(d)+' '+d.getFullYear()}});
+}
+function energyChart(cs){
+  const order=Object.keys(KINDS), cols=chartCols(cs);
+  cols.forEach(c=>{const l=cs.list.filter(e=>e.date.startsWith(c.key));c.n=l.length;c.kwh=l.reduce((s,e)=>s+(+e.kwh||0),0);c.cost=l.reduce((s,e)=>s+chargeCost(e),0);
+    c.by=order.map(k=>[k,l.filter(e=>chargeKind(e)===k).reduce((s,e)=>s+(+e.kwh||0),0)]).filter(x=>x[1]>0)});
+  const max=Math.max(1,...cols.map(c=>c.kwh));
+  const sel=cols.find(c=>c.key===chartPick)||[...cols].reverse().find(c=>c.n)||cols[0];
+  return `<div class="chart">${cols.map(c=>`<button class="${c===sel?'on':''}" onclick="chartPick='${c.key}';render()" aria-label="${c.name}: ${num(c.kwh,1)} kWh">${c.by.map(([k,v])=>`<i style="height:${Math.max(3,v/max*138)}px;background:${KINDS[k].col}"></i>`).join('')}</button>`).join('')}</div>
+  <div class="xlab">${cols.map(c=>`<span>${c.x}</span>`).join('')}</div>
+  <div class="pick"><b>${sel.name}</b> · ${sel.n?num(sel.kwh,1)+' kWh · '+money(sel.cost)+' · ≈ '+num(sel.kwh/cs.cons*100)+' km':'no charging'}</div>
+  <div class="legend">${order.filter(k=>cs.byKind[k].kwh>0).map(k=>`<span><i style="background:${KINDS[k].col}"></i>${KINDS[k].l} ${num(cs.byKind[k].kwh)} kWh</span>`).join('')}</div>`;
+}
+function chargeRow(c,cons,all){
+  const [,nm]=chargeLabel(c), i=all.indexOf(c), prev=all.slice(i+1).find(e=>+e.odo);
+  const gone=prev&&+c.odo?c.odo-prev.odo:0, kwh=+c.kwh;
+  return `<div class="item" onclick="chargeForm('${c.id}')"><div class="main"><div class="t">${fmtD(c.date)} · ${esc(nm)}</div>
+    <div class="s">${money(chargeCost(c))} · ${kwh>0?num(kwh,1)+' kWh'+(c.est?' (estimate)':'')+' · ≈ '+num(kwh/cons*100)+' km added':'⏳ kWh missing'}</div>
+    ${+c.odo?`<div class="s">Odometer ${num(c.odo)} km${gone>0?' · '+num(gone)+' km since last charge':''}</div>`:''}</div></div>`;
 }
 function vCharging(){
   const st=stats(); const cs=chargeStats(statPeriod); const list=[...cs.list].sort(byDateDesc); const cur=S.settings.currency;
-  const tot=cs.kwh||1; const P=[['12m','12 months'],['year','This year'],['last','Last year'],['all','All']];
+  const all=[...S.charges].sort(byDateDesc), drv=periodDriven(cs.a,cs.b);
+  const tot=cs.kwh||1; const P=[['month','This month'],['year','This year'],['last','Last year'],['all','All']];
   const nets=Object.entries(cs.byNet).sort((a,b)=>b[1].kwh-a[1].kwh);
   const fuelMax=Math.max(cs.fuel,cs.cost)||1;
   return `
-  <div class="seg">${P.map(([k,l])=>`<button class="${statPeriod===k?'on':''}" onclick="statPeriod='${k}';render()">${l}</button>`).join('')}</div>
-  <div class="card stat hero"><div class="v">${num(cs.kwh)} <span class="small muted">kWh</span></div><div class="l">${money(cs.cost)}${cs.avgPpk!==null?' · '+cur+' '+num(cs.avgPpk,3)+' per kWh':''}</div></div>
-  <div class="card">${cs.list.length?monthChart(cs):'<div class="empty">No charging in this period. Tap + to log one.</div>'}
-    <div class="grid" style="margin-top:10px">${Object.entries(KINDS).map(([k,K])=>`<div class="row" style="justify-content:flex-start;gap:10px;opacity:${cs.byKind[k].kwh?1:.5}"><span style="width:34px;height:34px;border-radius:50%;background:${K.col};display:grid;place-items:center;flex:none">${K.ic}</span><div><b style="font-size:14px">${K.l}</b><div class="small muted">${num(cs.byKind[k].kwh)} kWh · ${num(cs.byKind[k].kwh/tot*100)}%</div></div></div>`).join('')}</div>
+  <div class="seg">${P.map(([k,l])=>`<button class="${statPeriod===k?'on':''}" onclick="setPeriod('${k}')">${l}</button>`).join('')}</div>
+  <div class="card sum"><div class="small muted">${esc(cs.label)}</div><div class="v">${num(cs.kwh,1)} <span class="small muted">kWh</span></div><div class="muted">${money(cs.cost)}${cs.avgPpk!==null?' · '+cur+' '+num(cs.avgPpk,3)+' per kWh':''}</div>
+    <div class="two"><div><span class="small muted">Range added</span><b>≈ ${num(cs.km)} km</b><span class="small muted">from kWh charged</span></div>
+    <div><span class="small muted">Driven</span><b>${drv?num(drv.km)+' km':'–'}</b><span class="small muted">${drv?num(drv.from)+' → '+num(drv.to):'needs two odometer readings'}</span></div></div>
   </div>
+  <div class="card">${cs.list.length?energyChart(cs):'<div class="empty">No charging in this period. Tap + to log one.</div>'}</div>
+  <h2>Charges</h2>
+  <div class="card list log">${list.length?list.map(c=>chargeRow(c,cs.cons,all)).join(''):'<div class="empty">No charges in this period.</div>'}</div>
   <h2>Saved vs petrol</h2>
   <div class="card">
-    <div class="grid"><div class="stat"><div class="l">Saved</div><div class="v" style="color:${cs.saved>=0?'var(--ok)':'var(--bad)'}">${money(cs.saved)}</div></div><div class="stat"><div class="l">Range added</div><div class="v">${num(cs.km)} <span class="small muted">km</span></div></div></div>
+    <div class="stat"><div class="l">Saved</div><div class="v" style="color:${cs.saved>=0?'var(--ok)':'var(--bad)'}">${money(cs.saved)}</div></div>
     <div class="small row" style="margin-top:12px"><span>⚡ Electricity</span><b>${money(cs.cost)}</b></div><div class="bar"><i style="width:${cs.cost/fuelMax*100}%;background:var(--ok)"></i></div>
     <div class="small row" style="margin-top:8px"><span>⛽ Same km on petrol</span><b>${money(cs.fuel)}</b></div><div class="bar"><i style="width:${cs.fuel/fuelMax*100}%;background:#6b6e76"></i></div>
-    <div class="hint" style="margin-top:8px">Range added = kWh ÷ ${num(cs.cons,1)} kWh/100 km. Petrol car: ${num(+S.settings.fuelL100||6.5,1)} l/100 km at ${cur} ${num(+S.settings.fuelPrice||1.6,2)}/l — change in Settings.</div>
+    <div class="hint" style="margin-top:8px">Range added = kWh ÷ ${num(cs.cons,1)} kWh/100 km. It differs from km driven when the battery ends fuller or emptier than it started. Petrol car: ${num(+S.settings.fuelL100||6.5,1)} l/100 km at ${cur} ${num(+S.settings.fuelPrice||1.6,2)}/l — change in Settings.</div>
   </div>
-  <h2>Charging log · ${esc(cs.label)}</h2>
-  <div class="card list">${list.length?list.map(c=>{const [ic,nm]=chargeLabel(c);return itemHTML(ic,esc(nm)+(+c.kwh>0?' · '+num(c.kwh,1)+' kWh':' · ⏳ kWh missing'),fmtD(c.date)+' · '+(chargeSpeed(c)==='dc'?'DC':'AC')+(c.odo?' · '+num(c.odo)+' km':'')+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)}).join(''):'<div class="empty">No charges in this period.</div>'}</div>
   <h2>Details</h2>
-  <div class="grid">
-    <div class="card stat"><div class="v">${cs.list.length}</div><div class="l">Charging sessions</div></div>
-    <div class="card stat"><div class="v">${cs.dc}</div><div class="l">Fast (DC) sessions</div></div>
-    <div class="card stat"><div class="v">${cs.avgPpk!==null?cur+' '+num(cs.avgPpk,3):'–'}</div><div class="l">Avg price / kWh</div></div>
-    <div class="card stat"><div class="v">${cs.per100!==null?money(cs.per100):'–'}</div><div class="l">Cost per 100 km</div></div>
-    <div class="card stat"><div class="v">${cs.avgSess!==null?num(cs.avgSess,1):'–'}</div><div class="l">Avg kWh / session</div></div>
-    <div class="card stat"><div class="v">${cs.places}</div><div class="l">Different public chargers</div></div>
-    <div class="card stat"><div class="v">${cs.minPpk!==null?cur+' '+num(cs.minPpk,2):'–'}</div><div class="l">Cheapest / kWh</div></div>
-    <div class="card stat"><div class="v">${cs.maxPpk!==null?cur+' '+num(cs.maxPpk,2):'–'}</div><div class="l">Most expensive / kWh</div></div>
-    <div class="card stat"><div class="v">${st.eff?num(st.eff,1):'–'}</div><div class="l">kWh / 100 km (all time)</div></div>
-    <div class="card stat"><div class="v">${S.settings.usable&&st.eff?num(S.settings.usable/(st.eff/1.1)*100):'–'}</div><div class="l">Real range, km</div></div>
-  </div>
+  <div class="card"><table>${[
+    ['Charging sessions',cs.list.length],['Fast (DC) sessions',cs.dc],
+    ['Cost per 100 km',cs.per100!==null?money(cs.per100):'–'],
+    ['Average kWh per session',cs.avgSess!==null?num(cs.avgSess,1):'–'],
+    ['Cheapest / most expensive kWh',cs.minPpk!==null?cur+' '+num(cs.minPpk,2)+' / '+num(cs.maxPpk,2):'–'],
+    ['Different public chargers',cs.places],
+    ['kWh / 100 km (all time)',st.eff?num(st.eff,1):'–'],
+    ['Real range (all time)',S.settings.usable&&st.eff?num(S.settings.usable/(st.eff/1.1)*100)+' km':'–']
+  ].map(([l,v])=>`<tr><td class="muted">${l}</td><td>${v}</td></tr>`).join('')}</table></div>
   ${nets.length?`<h2>By network</h2><div class="card">${nets.map(([id,d])=>{const n=netById(id);return `<div class="small row" style="margin-top:8px"><span>${n.ic} ${esc(n.name)} <span class="muted">· ${d.n}×</span></span><span><b>${num(d.kwh)} kWh</b> <span class="muted">· ${d.kwh?cur+' '+num(d.cost/d.kwh,2)+'/kWh':''}</span></span></div><div class="bar"><i style="width:${d.kwh/tot*100}%;background:${KINDS[n.kind].col}"></i></div>`}).join('')}</div>`:''}
   ${wltpWhkm()&&st.eff?`<div class="card" style="margin-top:10px"><div class="row small"><span>You vs official (incl. charging loss)</span><b>${num(st.eff,1)} vs ${num(wltpWhkm()/10,1)} kWh/100 km</b></div><div class="bar"><i style="width:${Math.min(100,wltpWhkm()/10/st.eff*100)}%;background:var(--ok)"></i></div></div>`:''}
   <button class="btn" style="margin-top:10px" onclick="calcSheet()">🧮 Calculator — trip cost, cost per km, vs petrol</button>`;
@@ -789,8 +830,8 @@ function render(){
   document.getElementById('title').innerHTML='Od<span>o</span><span class="profbtn" title="Switch or add profiles">'+(S.photo?'<img class="av" src="'+S.photo+'" alt="">':'🚗')+' '+esc(S.settings.carName)+' <span class="chev">▾</span></span>';
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===VIEW));
   const fab=document.getElementById('fab');
-  const label={charging:'+ Log charge',costs:'+ Add cost',service:'+ Log service',tyres:'Log tyre change',reminders:'+ Add reminder'}[VIEW];
-  fab.style.display = label?'block':'none'; fab.textContent=label||'';
+  const label={charging:'Log charge',costs:'Add cost',service:'Log service',tyres:'Log tyre change',reminders:'Add reminder'}[VIEW];
+  fab.style.display = label?'grid':'none'; fab.textContent='+'; fab.title=label||''; fab.setAttribute('aria-label',label||'Add');
   fab.onclick = ({home:quickAdd,charging:()=>chargeForm(),costs:()=>costForm(),service:()=>serviceForm(),tyres:()=>swapForm(),reminders:()=>reminderForm()})[VIEW]||quickAdd;
   document.getElementById('view').innerHTML = ({home:vHome,charging:vCharging,costs:vCosts,service:vService,tyres:vTyres,reminders:vReminders,settings:vSettings})[VIEW]();
 }
@@ -919,7 +960,7 @@ function vService(){
   return `
   <div class="seg"><button class="${serviceTab==='due'?'on':''}" onclick="serviceTab='due';render()">Maintenance plan</button><button class="${serviceTab==='log'?'on':''}" onclick="serviceTab='log';render()">Service history</button></div>
   ${serviceTab==='due'?`
-  ${nx?`<div class="card"><div style="cursor:pointer" onclick="taskForm('${nx.t.id}')"><div class="small muted">Next due</div><div style="font-size:28px;font-weight:500;margin:4px 0">${esc(nx.t.name)}</div><div class="small" style="color:var(--${nx.st.cls==='bad'?'bad':nx.st.cls==='warn'?'warn':'ok'})">${esc(nx.st.text)}</div></div><button class="btn primary" style="margin-top:14px" onclick="logTask('${nx.t.id}')">Log as done</button></div>`:''}
+  ${nx?`<div class="card row"><div style="cursor:pointer;min-width:0" onclick="taskForm('${nx.t.id}')"><div class="small muted">Next due</div><div style="font-size:19px;font-weight:600;margin:2px 0">${esc(nx.t.name)}</div><div class="small" style="color:var(--${nx.st.cls==='bad'?'bad':nx.st.cls==='warn'?'warn':'ok'})">${esc(nx.st.text)}</div></div><button class="pillbtn" onclick="logTask('${nx.t.id}')">Done</button></div>`:''}
   <div class="card list">${tasks.slice(1).map(({t,st})=>`<div class="item" onclick="taskForm('${t.id}')"><div class="ic">🔧</div><div class="main"><div class="t">${esc(t.name)}</div><div class="s">${[+t.km?'every '+num(t.km)+' km':'',+t.months?'every '+t.months+' mo':''].filter(Boolean).join(' or ')}${st.done?' · last '+fmtD(st.done.date):' · not done yet'}</div><div class="s">${esc(st.text)}</div></div><span class="pill ${st.cls}">${st.cls==='bad'?'Due':st.cls==='warn'?'Soon':'OK'}</span></div>`).join('')||(nx?'':'<div class="empty">No items.</div>')}</div>
   <button class="btn" onclick="taskForm()">+ Add maintenance item</button>
   <div class="small muted" style="margin:10px 4px">Default intervals are a starting point based on typical EV guidance (Tesla Model 3) — check your owner's manual and edit any item. Tap an item to edit it; log the work with + so the timer resets.</div>`
