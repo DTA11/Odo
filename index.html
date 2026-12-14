@@ -163,6 +163,8 @@ main{padding-bottom:calc(140px + var(--safe-b))}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 .log .item .s{white-space:normal}
+.part{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;background:var(--card2);border-radius:10px;cursor:pointer}
+.log .item.day{cursor:default}
 .link{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:10px 0 0;width:100%;cursor:pointer;text-decoration:underline}
 </style>
 </head>
@@ -779,9 +781,10 @@ function energyChart(cs){
   <div class="pick"><b>${sel.name}</b> · ${sel.n?num(sel.kwh,1)+' kWh · '+money(sel.cost)+' · ≈ '+num(sel.kwh/cs.cons*100)+' km':'no charging'}</div>
   <div class="legend">${order.filter(k=>cs.byKind[k].kwh>0).map(k=>`<span><i style="background:${KINDS[k].col}"></i>${KINDS[k].l} ${num(cs.byKind[k].kwh)} kWh</span>`).join('')}</div>`;
 }
-function chargeExtra(c,st){
+function chargeExtra(c,st,noTime){
   const w=c.sid?sessionOf(c.id):c, main=!c.sid||c.date===w.date, x=[];
-  if(c.t1) x.push(c.t1+'–'+(c.t2||'?')+(c.sid?' · part of the '+shortDay(w.startDate)+' – '+shortDay(w.date)+' charge':''));
+  const part=c.sid?'part of the '+shortDay(w.startDate)+' – '+shortDay(w.date)+' charge':'';
+  if(noTime){ if(part) x.push(part) } else if(c.t1) x.push(c.t1+'–'+(c.t2||'?')+(part?' · '+part:''));
   if(main){ const l=lossPct(w), s=st[w.sid||w.id];
     if(l!==null) x.push('Charging loss '+num(l)+'%'+(w.estKwh?' · estimate was '+num(w.estKwh,1)+' kWh':''));
     if(s) x.push('Driving: '+num(s.per,1)+' kWh/100 km ('+num(s.pct)+'% over '+num(s.km)+' km)') }
@@ -793,6 +796,23 @@ function chargeRow(c,cons,all,st){
   return `<div class="item" onclick="chargeForm('${c.id}')"><div class="main"><div class="t">${fmtD(c.date)} · ${esc(nm)}</div>
     <div class="s">${money(chargeCost(c))} · ${kwh>0?num(kwh,1)+' kWh'+(c.est?' (estimate)':'')+' · ≈ '+num(kwh/cons*100)+' km added':'⏳ kWh missing'}</div>
     ${+c.odo?`<div class="s">Odometer ${num(c.odo)} km${gone>0?' · '+num(gone)+' km since last charge':''}</div>`:''}${chargeExtra(c,st)}</div></div>`;
+}
+/* one line per calendar day; the entries behind it stay separate and can be opened one by one */
+function byDay(list){
+  const g={}; list.forEach(c=>(g[c.date]=g[c.date]||[]).push(c));
+  return Object.keys(g).sort().reverse().map(d=>g[d].sort((a,b)=>(a.t1||'').localeCompare(b.t1||'')));
+}
+const dayKwh=p=>p.reduce((a,c)=>a+(+c.kwh||0),0), dayCost=p=>p.reduce((a,c)=>a+chargeCost(c),0);
+const dayNames=p=>[...new Set(p.map(c=>chargeLabel(c)[1]))].join(' + ');
+const dayTotal=p=>p.some(c=>!(+c.kwh>0))?(dayKwh(p)?num(dayKwh(p),1)+' kWh + ':'')+'⏳ kWh missing':num(dayKwh(p),1)+' kWh'+(p.some(c=>c.est)?' (estimate)':'');
+function dayRow(p,cons,all,st){
+  if(p.length<2) return chargeRow(p[0],cons,all,st);
+  const d=p[0].date, odos=p.map(c=>+c.odo).filter(Boolean), lo=Math.min(...odos), hi=Math.max(...odos);
+  const prev=all.find(e=>e.date<d&&+e.odo), gone=odos.length&&prev?hi-prev.odo:0;
+  return `<div class="item day"><div class="main"><div class="t">${fmtD(d)} · ${esc(dayNames(p))}</div>
+    <div class="s">${money(dayCost(p))} · ${dayTotal(p)}${dayKwh(p)?' · ≈ '+num(dayKwh(p)/cons*100)+' km added':''}</div>
+    ${odos.length?`<div class="s">Odometer ${lo<hi?num(lo)+' → ':''}${num(hi)} km${gone>0?' · '+num(gone)+' km since the day before':''}</div>`:''}
+    ${p.map(c=>`<div class="part" onclick="chargeForm('${c.id}')"><div><div class="s"><b>${c.t1?c.t1+'–'+(c.t2||'?'):esc(chargeLabel(c)[1])}</b> · ${+c.kwh>0?num(c.kwh,1)+' kWh':'⏳ kWh missing'}</div>${chargeExtra(c,st,true)}</div><span class="muted">›</span></div>`).join('')}</div></div>`;
 }
 function vCharging(){
   const st=stats(); const cs=chargeStats(statPeriod); const list=[...cs.list].sort(byDateDesc); const cur=S.settings.currency;
@@ -811,7 +831,7 @@ function vCharging(){
   </div>
   <div class="card">${cs.list.length?energyChart(cs):'<div class="empty">No charging in this period. Tap + to log one.</div>'}</div>
   <h2>Charges</h2>
-  <div class="card list log">${list.length?list.map(c=>chargeRow(c,cs.cons,all,strs)).join(''):'<div class="empty">No charges in this period.</div>'}</div>
+  <div class="card list log">${list.length?byDay(list).map(p=>dayRow(p,cs.cons,all,strs)).join(''):'<div class="empty">No charges in this period.</div>'}</div>
   <h2>Saved vs petrol</h2>
   <div class="card">
     <div class="stat"><div class="l">Saved</div><div class="v" style="color:${cs.saved>=0?'var(--ok)':'var(--bad)'}">${money(cs.saved)}</div></div>
@@ -937,7 +957,7 @@ function itemHTML(ic,t,s,amt,onclick){
 function vHome(){
   const st=stats(); const up=upcoming().slice(0,5);
   const recent=[
-    ...S.charges.map(c=>({date:c.date,odo:c.odo,h:itemHTML(chargeLabel(c)[0],esc(chargeLabel(c)[1])+(c.kwh?' · '+num(c.kwh,1)+' kWh':' · ⏳ kWh missing'),fmtD(c.date)+(c.place?' · '+esc(c.place):''),money(chargeCost(c)),`chargeForm('${c.id}')`)})),
+    ...byDay(S.charges).map(p=>{const c=p[p.length-1];return {date:c.date,odo:c.odo,h:itemHTML(chargeLabel(c)[0],esc(dayNames(p))+' · '+(p.length>1?dayTotal(p):c.kwh?num(c.kwh,1)+' kWh':'⏳ kWh missing'),fmtD(c.date)+(p.length>1?' · '+p.length+' parts':c.place?' · '+esc(c.place):''),money(dayCost(p)),p.length>1?`go('charging')`:`chargeForm('${c.id}')`)}}),
     ...S.expenses.map(e=>({date:e.date,odo:e.odo,h:itemHTML(catLabel(e.cat)[0],esc(e.title||catLabel(e.cat)[1]),fmtD(e.date)+(e.rep?' · '+REPEATS[e.rep].toLowerCase()+' · '+expandCost(e).length+' paid':''),money(e.amount)+(e.rep?'<div class="small muted">'+money(e.amount*expandCost(e).length)+' total</div>':''),`costForm('${e.id}')`)})),
     ...S.services.map(s=>({date:s.date,odo:s.odo,h:itemHTML('🔧',esc(s.title),fmtD(s.date),money(s.cost),`serviceForm('${s.id}')`)}))
   ].sort(byDateDesc).slice(0,5);
